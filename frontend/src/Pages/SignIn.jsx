@@ -1,10 +1,28 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
-function SignIn({ onSignUp }) {
+function SignIn() {
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+  });
+
   const [showPassword, setShowPassword] = useState(false);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+
+    setFormData({
+      ...formData,
+      [name]: value,
+    });
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
+
+    console.log("Sign In Data:", formData);
+
     alert("Sign in button clicked!");
   }
 
@@ -17,6 +35,7 @@ function SignIn({ onSignUp }) {
         </div>
 
         <h1>Sign in</h1>
+
         <p className="subtitle">
           Welcome back. Sign in to continue.
         </p>
@@ -24,28 +43,39 @@ function SignIn({ onSignUp }) {
         <form onSubmit={handleSubmit}>
 
           <label>Email</label>
+
           <input
             type="email"
+            name="email"
             placeholder="Enter your email"
+            value={formData.email}
+            onChange={handleChange}
             required
           />
 
           <label>Password</label>
 
           <div className="password-container">
+
             <input
               type={showPassword ? "text" : "password"}
+              name="password"
               placeholder="Enter your password"
+              value={formData.password}
+              onChange={handleChange}
               required
             />
 
             <button
               type="button"
               className="show-button"
-              onClick={() => setShowPassword(!showPassword)}
+              onClick={() =>
+                setShowPassword(!showPassword)
+              }
             >
               {showPassword ? "Hide" : "Show"}
             </button>
+
           </div>
 
           <div className="options">
@@ -55,13 +85,19 @@ function SignIn({ onSignUp }) {
               <span>Remember me</span>
             </label>
 
-            <button type="button" className="forgot">
+            <Link
+              to="/forgot-password"
+              className="forgot"
+            >
               Forgot password?
-            </button>
+            </Link>
 
           </div>
 
-          <button type="submit" className="main-button">
+          <button
+            type="submit"
+            className="main-button"
+          >
             Sign in
           </button>
 
@@ -75,9 +111,13 @@ function SignIn({ onSignUp }) {
 
         <p className="bottom-text">
           Don't have an account?
-          <button onClick={onSignUp} className="link-button">
+
+          <Link
+            to="/signup"
+            className="link-button"
+          >
             Sign up
-          </button>
+          </Link>
         </p>
 
       </div>

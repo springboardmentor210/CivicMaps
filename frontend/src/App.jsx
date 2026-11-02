@@ -1,16 +1,36 @@
-import { useState } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+
 import SignIn from "./Pages/SignIn";
 import SignUp from "./Pages/SignUp";
+import ForgotPassword from "./Pages/ForgotPassword";
+
 import "./App.css";
 
 function App() {
-  const [page, setPage] = useState("signin");
+  return (
+    <BrowserRouter>
+      <Routes>
 
-  if (page === "signup") {
-    return <SignUp onSignIn={() => setPage("signin")} />;
-  }
+        <Route path="/" element={<SignIn />} />
 
-  return <SignIn onSignUp={() => setPage("signup")} />;
+        <Route
+          path="/signin"
+          element={<SignIn />}
+        />
+
+        <Route
+          path="/signup"
+          element={<SignUp />}
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
 export default App;
