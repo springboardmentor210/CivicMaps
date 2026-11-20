@@ -107,4 +107,48 @@ const registerUser = async (req, res) => {
   }
 };
 
-module.exports = { registerUser };
+//Sign in user
+const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!isFilled(email) || typeof password !== 'string' || password === '') {
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required.',
+      });
+    }
+
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a valid email address.',
+      });
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
+    const passwordMatches = user ? await user.comparePassword(password) : false;
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Signed in successfully.',
+      token: generateToken(user._id),
+      user: toUserResponse(user),
+    });
+  } catch (error) {
+    console.error('Sign in failed:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error. Please try again.',
+    });
+  }
+};
+
+module.exports = { registerUser, loginUser };
