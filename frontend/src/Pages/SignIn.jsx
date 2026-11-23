@@ -1,128 +1,55 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import AuthLayout from "../Components/Common/AuthLayout";
+import AuthAlert from "../Components/Common/AuthAlert";
+import AuthSubmitButton from "../Components/Common/AuthSubmitButton";
+import FormField from "../Components/Common/FormField";
+import PasswordField from "../Components/Common/PasswordField";
+import { useAuth } from "../context/AuthContext";
 
-function SignIn() {
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
+export default function SignIn() {
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [rememberMe, setRememberMe] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const { signIn, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const [showPassword, setShowPassword] = useState(false);
+  if (isAuthenticated) return <Navigate to="/home" replace />;
 
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setFormData({
-      ...formData,
-      [name]: value,
-    });
-  }
-
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-
-    console.log("Sign In Data:", formData);
-
-    alert("Sign in button clicked!");
+    setError("");
+    setLoading(true);
+    try {
+      await signIn({ email: form.email.trim().toLowerCase(), password: form.password }, rememberMe);
+      const destination = location.state?.from?.pathname || "/home";
+      navigate(destination, { replace: true });
+    } catch (requestError) {
+      setError(requestError.message || "Sign in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <div className="page">
-      <div className="card signin-card">
-
-        <div className="logo">
-          Civic<span>Maps</span>
+    <AuthLayout
+      title="Welcome back"
+      description="Sign in to continue to your CivicMaps community."
+      footer={<>New to CivicMaps? <Link to="/signup">Create an account</Link></>}
+    >
+      <AuthAlert tone="success">{location.state?.notice}</AuthAlert>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <AuthAlert>{error}</AuthAlert>
+        <FormField id="email" label="Email address" type="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+        <PasswordField id="password" label="Password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
+        <div className="auth-options">
+          <label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me</label>
+          <Link className="auth-inline-link" to="/forgot-password">Forgot password?</Link>
         </div>
-
-        <h1>Sign in</h1>
-
-        <p className="subtitle">
-          Welcome back. Sign in to continue.
-        </p>
-
-        <form onSubmit={handleSubmit}>
-
-          <label>Email</label>
-
-          <input
-            type="email"
-            name="email"
-            placeholder="Enter your email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
-
-          <label>Password</label>
-
-          <div className="password-container">
-
-            <input
-              type={showPassword ? "text" : "password"}
-              name="password"
-              placeholder="Enter your password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-            />
-
-            <button
-              type="button"
-              className="show-button"
-              onClick={() =>
-                setShowPassword(!showPassword)
-              }
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-
-          </div>
-
-          <div className="options">
-
-            <label className="remember">
-              <input type="checkbox" />
-              <span>Remember me</span>
-            </label>
-
-            <Link
-              to="/forgot-password"
-              className="forgot"
-            >
-              Forgot password?
-            </Link>
-
-          </div>
-
-          <button
-            type="submit"
-            className="main-button"
-          >
-            Sign in
-          </button>
-
-        </form>
-
-        <div className="divider">
-          <span></span>
-          <p>or</p>
-          <span></span>
-        </div>
-
-        <p className="bottom-text">
-          Don't have an account?
-
-          <Link
-            to="/signup"
-            className="link-button"
-          >
-            Sign up
-          </Link>
-        </p>
-
-      </div>
-    </div>
+        <AuthSubmitButton loading={loading} loadingLabel="Signing in…">Sign in</AuthSubmitButton>
+      </form>
+    </AuthLayout>
   );
 }
-
-export default SignIn;

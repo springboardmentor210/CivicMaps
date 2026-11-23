@@ -1,0 +1,22 @@
+src/
+├── Components/
+│   ├── Common/
+│   │   ├── Sidebar.jsx
+│   │   ├── Topbar.jsx
+│   │   ├── StatCard.jsx
+│   │   ├── WelcomeBanner.jsx
+│   │   ├── NotificationPanel.jsx
+│   │   └── RecentIssues.jsx
+│   │
+│   └── Map/
+│       ├── MapView.jsx
+│       └── MapView.css
+│
+├── Pages/
+│   └── Home.jsx
+│
+├── services/
+│   └── issueService.js
+│
+├── App.jsx
+└── App.css
