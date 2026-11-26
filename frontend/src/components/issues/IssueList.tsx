@@ -28,7 +28,7 @@ export default function IssueList({
   emptyDescription = 'Try adjusting your search keywords or filter selections.',
   emptyAction,
   showReporter = true,
-  columnsClassName = 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3',
+  columnsClassName = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
 }: IssueListProps) {
   if (loading) {
     return (

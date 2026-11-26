@@ -2,6 +2,7 @@ import { Calendar, ImageIcon, MapPin, MessageSquare, ThumbsUp, User, X } from 'l
 import { useEffect, useState } from 'react';
 import type { CivicIssue } from '../../types/civicmaps';
 import IntegrationNotice from '../common/IntegrationNotice';
+import IssuePriorityBadge from './IssuePriorityBadge';
 import IssueStatusBadge from './IssueStatusBadge';
 
 interface IssueDetailModalProps {
@@ -41,8 +42,9 @@ export default function IssueDetailModal({ issue, onClose }: IssueDetailModalPro
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 bg-white/95 backdrop-blur-xs border-b border-slate-100 px-5 py-3.5 flex items-center justify-between gap-3 z-10">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <IssueStatusBadge status={issue.status} compact />
+            <IssuePriorityBadge priority={issue.priority} compact />
             <span className="text-xs font-medium text-slate-500 truncate">{issue.category}</span>
           </div>
           <button

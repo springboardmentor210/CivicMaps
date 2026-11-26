@@ -10,7 +10,7 @@ export default function ReportIssuePage() {
       <div className="max-w-6xl mx-auto">
         <PageHeader
           title="Report an Issue"
-          subtitle="Pin the location on the map, add a clear description, and attach an optional photo."
+          subtitle="Pin the location on the map, add a clear description, select the issue priority, and attach a photo of the damage."
           actions={
             <Link
               to="/issues"

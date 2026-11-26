@@ -10,8 +10,8 @@ export default function LandingPage() {
         <BrandLogo to="/" size="md" />
 
         <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-          <Link to="/issues" className="hover:text-slate-950 transition-colors whitespace-nowrap">
-            Community Map
+          <Link to="/issue-map" className="hover:text-slate-950 transition-colors whitespace-nowrap">
+               Issue Map
           </Link>
           <Link
             to="/report-issue"
@@ -52,8 +52,7 @@ export default function LandingPage() {
             </h1>
             <p className="text-base text-slate-600 leading-relaxed max-w-xl">
               CivicMaps connects residents and municipal teams on one collaborative neighborhood map.
-              Pin local infrastructure issues, attach photos, and follow repair progress from open
-              report to resolution.
+              Pin local infrastructure issues, select their priority, attach photos, and follow repair progress from pending report to resolution.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -87,7 +86,7 @@ export default function LandingPage() {
                 <div>
                   <p className="text-sm font-bold text-slate-900">Live Status Tracking</p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Follow Open, In Progress, and Resolved states.
+                    Follow Pending, In Progress, and Resolved states.
                   </p>
                 </div>
               </div>

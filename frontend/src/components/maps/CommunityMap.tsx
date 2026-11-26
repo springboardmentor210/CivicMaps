@@ -20,12 +20,14 @@ interface CommunityMapProps {
 
 function getMarkerColors(status: IssueStatus): { fill: string; symbol: string } {
   switch (status) {
-    case 'Open':
-      return { fill: '#EF4444', symbol: '!' };
+    case 'Pending':
+      return { fill: '#2052FF', symbol: '!' };
     case 'In Progress':
       return { fill: '#F59E0B', symbol: '◷' };
     case 'Resolved':
       return { fill: '#22C55E', symbol: '✓' };
+    default:
+      return { fill: '#EF4444', symbol: '!' };
   }
 }
 
@@ -165,8 +167,7 @@ export default function CommunityMap({
     layer.clearLayers();
     markersByIdRef.current.clear();
 
-    // Subtle current neighborhood user anchor marker 
-  
+    // Subtle current neighborhood user anchor marker matching Canva reference
     L.circleMarker([DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng], {
       radius: 15,
       color: '#2052FF',
@@ -194,21 +195,27 @@ export default function CommunityMap({
 
       // Build popup safely via DOM textContent to prevent HTML injection
       const popupEl = document.createElement('div');
-      popupEl.className = 'min-w-[190px]';
+      popupEl.className = 'min-w-[210px]';
 
       const titleEl = document.createElement('div');
       titleEl.style.fontFamily = "'Plus Jakarta Sans', sans-serif";
       titleEl.style.fontWeight = '700';
       titleEl.style.fontSize = '13px';
       titleEl.style.color = '#0F172A';
-      titleEl.style.marginBottom = '2px';
+      titleEl.style.marginBottom = '3px';
       titleEl.textContent = issue.title;
+
+      const locationEl = document.createElement('div');
+      locationEl.style.fontSize = '11px';
+      locationEl.style.color = '#475569';
+      locationEl.style.marginBottom = '2px';
+      locationEl.textContent = `Location: ${issue.location}`;
 
       const metaEl = document.createElement('div');
       metaEl.style.fontSize = '11px';
       metaEl.style.color = '#64748B';
-      metaEl.style.marginBottom = '6px';
-      metaEl.textContent = `${issue.location} · ${issue.category}`;
+      metaEl.style.marginBottom = '8px';
+      metaEl.textContent = `${issue.category} · ${issue.priority}`;
 
       const footerEl = document.createElement('div');
       footerEl.style.display = 'flex';
@@ -220,8 +227,8 @@ export default function CommunityMap({
       statusEl.style.fontSize = '11px';
       statusEl.style.fontWeight = '600';
       statusEl.style.color =
-        issue.status === 'Open'
-          ? '#DC2626'
+        issue.status === 'Pending'
+          ? '#2052FF'
           : issue.status === 'In Progress'
             ? '#CA8A04'
             : '#16A34A';
@@ -245,6 +252,7 @@ export default function CommunityMap({
       }
 
       popupEl.appendChild(titleEl);
+      popupEl.appendChild(locationEl);
       popupEl.appendChild(metaEl);
       popupEl.appendChild(footerEl);
 
@@ -282,7 +290,7 @@ export default function CommunityMap({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Custom Map Zoom & Recenter Controls  */}
+      {/* Custom Map Zoom & Recenter Controls matching Canva reference */}
       <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <button
@@ -326,10 +334,10 @@ export default function CommunityMap({
       {showLegend && !pickLocationMode && (
         <div className="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-semibold text-slate-700">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-bold">
+            <span className="w-3.5 h-3.5 rounded-full bg-[#2052FF] text-white text-[9px] flex items-center justify-center font-bold">
               !
             </span>
-            Open
+            Pending
           </span>
           <span className="text-slate-300">|</span>
           <span className="inline-flex items-center gap-1.5">

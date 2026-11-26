@@ -86,7 +86,7 @@ export default function DashboardPage() {
               <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate('/report-issue')}
+                  onClick={() => navigate('/issue-map')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />

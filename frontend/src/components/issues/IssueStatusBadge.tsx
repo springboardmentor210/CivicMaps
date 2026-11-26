@@ -7,9 +7,12 @@ interface IssueStatusBadgeProps {
 }
 
 export default function IssueStatusBadge({ status, compact = false }: IssueStatusBadgeProps) {
-  const config = {
-    Open: {
-      classes: 'bg-red-50 text-red-700 border-red-200/80',
+  const configMap: Record<
+    IssueStatus,
+    { classes: string; Icon: typeof AlertCircle }
+  > = {
+    Pending: {
+      classes: 'bg-blue-50 text-blue-700 border-blue-200/80',
       Icon: AlertCircle,
     },
     'In Progress': {
@@ -20,8 +23,9 @@ export default function IssueStatusBadge({ status, compact = false }: IssueStatu
       classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
       Icon: CheckCircle2,
     },
-  }[status];
+  };
 
+  const config = configMap[status] ?? configMap.Pending;
   const { Icon } = config;
 
   return (

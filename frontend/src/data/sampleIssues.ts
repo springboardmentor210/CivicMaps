@@ -1,4 +1,10 @@
-import type { CivicIssue, IssueCategory, IssueStatus } from '../types/civicmaps';
+
+import type {
+  CivicIssue,
+  IssueCategory,
+  IssuePriority,
+  IssueStatus,
+} from '../types/civicmaps';
 
 /**
  * Issue domain constants and initial empty state for CivicMaps.
@@ -14,7 +20,13 @@ export const ISSUE_CATEGORIES: IssueCategory[] = [
   'Traffic & Signage',
 ];
 
-export const ISSUE_STATUSES: IssueStatus[] = ['Open', 'In Progress', 'Resolved'];
+export const ISSUE_PRIORITIES: IssuePriority[] = [
+  'Low Priority',
+  'Medium Priority',
+  'High Priority',
+];
+
+export const ISSUE_STATUSES: IssueStatus[] = ['Pending', 'In Progress', 'Resolved'];
 
 export const DEFAULT_MAP_CENTER = {
   lat: 20.349,

@@ -1,8 +1,10 @@
+
 import {
   Bell,
   FileText,
   HelpCircle,
   Home,
+  Map,
   MapPin,
   Plus,
   Settings,
@@ -23,6 +25,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const primaryItems = [
     { label: 'Home', to: '/dashboard', icon: Home },
     { label: 'Reported Issues', to: '/issues', icon: MapPin },
+    { label: 'Issue Map', to: '/issue-map', icon: Map },
     { label: 'My Reports', to: '/my-reports', icon: FileText },
     {
       label: 'Notifications',

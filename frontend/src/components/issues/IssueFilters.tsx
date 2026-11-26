@@ -1,6 +1,15 @@
 import { RotateCcw, Search } from 'lucide-react';
-import { ISSUE_CATEGORIES, ISSUE_STATUSES } from '../../data/sampleIssues';
-import type { IssueCategory, IssueStatus } from '../../types/civicmaps';
+import {
+  ISSUE_CATEGORIES,
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+} from '../../data/sampleIssues';
+import type {
+  IssueCategory,
+  IssuePriority,
+  IssueSortOption,
+  IssueStatus,
+} from '../../types/civicmaps';
 
 interface IssueFiltersProps {
   search: string;
@@ -9,6 +18,10 @@ interface IssueFiltersProps {
   onCategoryChange: (value: IssueCategory | 'All') => void;
   status: IssueStatus | 'All';
   onStatusChange: (value: IssueStatus | 'All') => void;
+  priority: IssuePriority | 'All';
+  onPriorityChange: (value: IssuePriority | 'All') => void;
+  sortBy: IssueSortOption;
+  onSortChange: (value: IssueSortOption) => void;
   onReset: () => void;
   totalResults: number;
 }
@@ -20,15 +33,24 @@ export default function IssueFilters({
   onCategoryChange,
   status,
   onStatusChange,
+  priority,
+  onPriorityChange,
+  sortBy,
+  onSortChange,
   onReset,
   totalResults,
 }: IssueFiltersProps) {
-  const hasActiveFilters = search.trim() !== '' || category !== 'All' || status !== 'All';
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    category !== 'All' ||
+    status !== 'All' ||
+    priority !== 'All' ||
+    sortBy !== 'newest';
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3">
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="relative md:col-span-5">
           <Search
             className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -43,7 +65,7 @@ export default function IssueFilters({
           />
         </div>
 
-        <div className="w-full md:w-56">
+        <div className="md:col-span-3">
           <select
             value={category}
             onChange={(e) => onCategoryChange(e.target.value as IssueCategory | 'All')}
@@ -56,6 +78,35 @@ export default function IssueFilters({
                 {cat}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <select
+            value={priority}
+            onChange={(e) => onPriorityChange(e.target.value as IssuePriority | 'All')}
+            aria-label="Filter by priority"
+            className="w-full rounded-xl border border-slate-200 bg-white focus:border-[#2052FF] focus:outline-none px-3.5 py-2 text-sm text-slate-800"
+          >
+            <option value="All">All Priorities</option>
+            {ISSUE_PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <select
+            value={sortBy}
+            onChange={(e) => onSortChange(e.target.value as IssueSortOption)}
+            aria-label="Sort issues"
+            className="w-full rounded-xl border border-slate-200 bg-white focus:border-[#2052FF] focus:outline-none px-3.5 py-2 text-sm text-slate-800"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="priority_high">Highest Priority</option>
           </select>
         </div>
       </div>

@@ -1,27 +1,33 @@
-import { Plus } from 'lucide-react';
+import { Map, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import IssueDetailModal from '../components/issues/IssueDetailModal';
 import IssueFilters from '../components/issues/IssueFilters';
 import IssueList from '../components/issues/IssueList';
-import CommunityMap from '../components/maps/CommunityMap';
 import { useCivicSession } from '../hooks/useCivicSession';
 import DashboardLayout from '../layouts/DashboardLayout';
 import { getCommunityIssues } from '../services/issueService';
-import type { CivicIssue, IssueCategory, IssueStatus } from '../types/civicmaps';
+import type {
+  CivicIssue,
+  IssueCategory,
+  IssuePriority,
+  IssueSortOption,
+  IssueStatus,
+} from '../types/civicmaps';
 
 export default function ReportedIssuesPage() {
+  const navigate = useNavigate();
   const { globalSearch, setGlobalSearch } = useCivicSession();
   const [category, setCategory] = useState<IssueCategory | 'All'>('All');
   const [status, setStatus] = useState<IssueStatus | 'All'>('All');
+  const [priority, setPriority] = useState<IssuePriority | 'All'>('All');
+  const [sortBy, setSortBy] = useState<IssueSortOption>('newest');
 
   const [issues, setIssues] = useState<CivicIssue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<CivicIssue | null>(null);
-  const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
-  const [focusTrigger, setFocusTrigger] = useState(0);
 
   const loadIssues = useCallback(async () => {
     setLoading(true);
@@ -30,6 +36,8 @@ export default function ReportedIssuesPage() {
       search: globalSearch,
       category,
       status,
+      priority,
+      sortBy,
     });
     if (res.status === 'error') {
       setError(res.message);
@@ -38,7 +46,7 @@ export default function ReportedIssuesPage() {
       setIssues(res.data || []);
     }
     setLoading(false);
-  }, [globalSearch, category, status]);
+  }, [globalSearch, category, status, priority, sortBy]);
 
   useEffect(() => {
     void loadIssues();
@@ -48,23 +56,40 @@ export default function ReportedIssuesPage() {
     setGlobalSearch('');
     setCategory('All');
     setStatus('All');
-    setFocusedIssueId(null);
+    setPriority('All');
+    setSortBy('newest');
   };
+
+  const hasActiveFilters =
+    globalSearch.trim() !== '' ||
+    category !== 'All' ||
+    status !== 'All' ||
+    priority !== 'All' ||
+    sortBy !== 'newest';
 
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-5">
         <PageHeader
           title="Reported Issues"
-          subtitle="Explore and filter community-wide civic reports across the interactive neighborhood map."
+          subtitle="Browse all civic issues reported across the community, including your own submissions."
           actions={
-            <Link
-              to="/report-issue"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Report an Issue</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/issue-map"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#2052FF] text-slate-700 hover:text-[#2052FF] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+              >
+                <Map className="w-4 h-4" />
+                <span>Open Issue Map</span>
+              </Link>
+              <Link
+                to="/report-issue"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Report an Issue</span>
+              </Link>
+            </div>
           }
         />
 
@@ -75,22 +100,13 @@ export default function ReportedIssuesPage() {
           onCategoryChange={setCategory}
           status={status}
           onStatusChange={setStatus}
+          priority={priority}
+          onPriorityChange={setPriority}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
           onReset={handleResetFilters}
           totalResults={issues.length}
         />
-
-        <section
-          aria-label="Filtered community map"
-          className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4"
-        >
-          <CommunityMap
-            issues={issues}
-            focusedIssueId={focusedIssueId}
-            focusTrigger={focusTrigger}
-            onSelectIssue={setSelectedIssue}
-            heightClassName="h-[300px] sm:h-[340px]"
-          />
-        </section>
 
         <IssueList
           issues={issues}
@@ -98,23 +114,15 @@ export default function ReportedIssuesPage() {
           error={error}
           onRetry={() => void loadIssues()}
           onSelectIssue={setSelectedIssue}
-          onFocusOnMap={(issue) => {
-            setFocusedIssueId(issue.id);
-            setFocusTrigger((prev) => prev + 1);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          emptyTitle={
-            globalSearch.trim() !== '' || category !== 'All' || status !== 'All'
-              ? 'No matching issues found'
-              : 'No reported issues yet'
-          }
+          onFocusOnMap={(issue) => navigate(`/issue-map?issueId=${encodeURIComponent(issue.id)}`)}
+          emptyTitle={hasActiveFilters ? 'No matching issues found' : 'No reported issues yet'}
           emptyDescription={
-            globalSearch.trim() !== '' || category !== 'All' || status !== 'All'
-              ? 'Try adjusting your search keywords or filter selections.'
-              : 'Community issue reports will appear here once submitted and connected to the backend.'
+            hasActiveFilters
+              ? 'Try adjusting your search keywords, priority, or status filters.'
+              : 'Community issue reports from all users will appear here once connected to the backend.'
           }
           emptyAction={
-            globalSearch.trim() !== '' || category !== 'All' || status !== 'All' ? (
+            hasActiveFilters ? (
               <button
                 type="button"
                 onClick={handleResetFilters}

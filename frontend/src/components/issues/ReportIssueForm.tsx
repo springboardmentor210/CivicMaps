@@ -1,15 +1,21 @@
-import { MapPin, Trash2, UploadCloud } from 'lucide-react';
+import { MapPin, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { DEFAULT_MAP_CENTER, ISSUE_CATEGORIES } from '../../data/sampleIssues';
+import {
+  DEFAULT_MAP_CENTER,
+  ISSUE_CATEGORIES,
+  ISSUE_PRIORITIES,
+} from '../../data/sampleIssues';
 import { submitIssue } from '../../services/issueService';
-import type { GeoCoordinates, IssueCategory } from '../../types/civicmaps';
+import type { GeoCoordinates, IssueCategory, IssuePriority } from '../../types/civicmaps';
 import FormField from '../common/FormField';
 import IntegrationNotice from '../common/IntegrationNotice';
 import CommunityMap from '../maps/CommunityMap';
+import IssuePriorityBadge from './IssuePriorityBadge';
 
 interface FormErrors {
   title?: string;
   category?: string;
+  priority?: string;
   location?: string;
   description?: string;
   image?: string;
@@ -18,6 +24,7 @@ interface FormErrors {
 export default function ReportIssueForm() {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<IssueCategory>('Roads & Potholes');
+  const [priority, setPriority] = useState<IssuePriority | ''>('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [coordinates, setCoordinates] = useState<GeoCoordinates>(DEFAULT_MAP_CENTER);
@@ -84,12 +91,20 @@ export default function ReportIssueForm() {
     setImagePreviewUrl(null);
   };
 
+  const handleReplaceImage = () => {
+    fileInputRef.current?.click();
+  };
+
   const validate = (): boolean => {
     const nextErrors: FormErrors = {};
     if (!title.trim()) {
       nextErrors.title = 'Please enter a concise issue title.';
     } else if (title.trim().length < 5) {
       nextErrors.title = 'Issue title should be at least 5 characters.';
+    }
+
+    if (!priority) {
+      nextErrors.priority = 'Please select an issue priority.';
     }
 
     if (!location.trim()) {
@@ -102,6 +117,10 @@ export default function ReportIssueForm() {
       nextErrors.description = 'Description must be at least 15 characters.';
     }
 
+    if (!imageFile) {
+      nextErrors.image = 'Uploading a photo of the damage is required before submitting.';
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -110,7 +129,7 @@ export default function ReportIssueForm() {
     e.preventDefault();
     setSubmissionNotice(null);
 
-    if (!validate()) return;
+    if (!validate() || !priority || !imageFile) return;
 
     setSubmitting(true);
     try {
@@ -118,6 +137,7 @@ export default function ReportIssueForm() {
         title,
         description,
         category,
+        priority,
         location,
         coordinates,
         imageFile,
@@ -136,6 +156,7 @@ export default function ReportIssueForm() {
   const handleReset = () => {
     setTitle('');
     setCategory('Roads & Potholes');
+    setPriority('');
     setLocation('');
     setDescription('');
     setCoordinates(DEFAULT_MAP_CENTER);
@@ -171,19 +192,44 @@ export default function ReportIssueForm() {
             options={ISSUE_CATEGORIES.map((c) => ({ label: c, value: c }))}
           />
 
-          <FormField
-            id="issue-location"
-            label="Location / Area"
-            required
-            value={location}
-            onChange={(e) => {
-              setLocation(e.target.value);
-              if (errors.location) setErrors((p) => ({ ...p, location: undefined }));
-            }}
-            placeholder="e.g., Main Street, Downtown"
-            error={errors.location}
-          />
+          <div className="space-y-1.5">
+            <FormField
+              as="select"
+              id="issue-priority"
+              label="Priority"
+              required
+              value={priority}
+              onChange={(e) => {
+                setPriority(e.target.value as IssuePriority | '');
+                if (errors.priority) setErrors((p) => ({ ...p, priority: undefined }));
+              }}
+              options={[
+                { label: 'Select priority level', value: '' },
+                ...ISSUE_PRIORITIES.map((p) => ({ label: p, value: p })),
+              ]}
+              error={errors.priority}
+            />
+            {priority && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-500">Selected:</span>
+                <IssuePriorityBadge priority={priority} compact />
+              </div>
+            )}
+          </div>
         </div>
+
+        <FormField
+          id="issue-location"
+          label="Location / Area"
+          required
+          value={location}
+          onChange={(e) => {
+            setLocation(e.target.value);
+            if (errors.location) setErrors((p) => ({ ...p, location: undefined }));
+          }}
+          placeholder="e.g., Main Street, Downtown"
+          error={errors.location}
+        />
 
         <FormField
           as="textarea"
@@ -202,48 +248,70 @@ export default function ReportIssueForm() {
         />
 
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-1.5">
-            Attach Photo (Optional)
+          <label
+            htmlFor="issue-image-upload"
+            className="block text-sm font-semibold text-slate-900 mb-1.5"
+          >
+            Damage Image<span className="text-red-500 ml-0.5">*</span>
           </label>
+
+          <input
+            ref={fileInputRef}
+            id="issue-image-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleImageChange}
+            className="sr-only"
+          />
 
           {!imagePreviewUrl ? (
             <label
               htmlFor="issue-image-upload"
-              className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 hover:border-[#2052FF] bg-slate-50/60 hover:bg-[#EEF2FF]/35 px-4 py-6 text-center cursor-pointer transition-colors"
+              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
+                errors.image
+                  ? 'border-red-400 bg-red-50/40 hover:border-red-500'
+                  : 'border-slate-300 hover:border-[#2052FF] bg-slate-50/60 hover:bg-[#EEF2FF]/35'
+              }`}
             >
-              <UploadCloud className="w-7 h-7 text-[#2052FF] mb-2" />
-              <span className="text-sm font-semibold text-slate-800">
-                Click to upload an issue photo
-              </span>
-              <span className="text-xs text-slate-500 mt-0.5">JPG, PNG, or WebP up to 5 MB</span>
-              <input
-                ref={fileInputRef}
-                id="issue-image-upload"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageChange}
-                className="sr-only"
+              <UploadCloud
+                className={`w-7 h-7 mb-2 ${errors.image ? 'text-red-500' : 'text-[#2052FF]'}`}
               />
+              <span className="text-sm font-semibold text-slate-800">
+                Click to upload a photo of the damage
+              </span>
+              <span className="text-xs text-slate-500 mt-0.5">
+                Required · JPG, PNG, or WebP up to 5 MB
+              </span>
             </label>
           ) : (
             <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
               <img
                 src={imagePreviewUrl}
-                alt="Uploaded issue preview"
+                alt="Uploaded damage preview"
                 className="w-full h-48 object-cover"
               />
               <div className="p-2.5 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-slate-700 truncate">
                   {imageFile?.name}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleRemoveImage}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleReplaceImage}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2052FF] hover:text-[#1842D8] px-2 py-1 rounded-lg hover:bg-[#EEF2FF] cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Replace</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

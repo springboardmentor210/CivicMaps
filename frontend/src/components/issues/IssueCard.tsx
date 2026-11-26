@@ -1,6 +1,7 @@
 import { Calendar, ImageIcon, MapPin, MessageSquare, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import type { CivicIssue } from '../../types/civicmaps';
+import IssuePriorityBadge from './IssuePriorityBadge';
 import IssueStatusBadge from './IssueStatusBadge';
 
 interface IssueCardProps {
@@ -27,7 +28,7 @@ export default function IssueCard({
   const showImage = Boolean(issue.imageUrl) && !imageFailed;
 
   return (
-    <article className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col transition-shadow hover:shadow-md">
+    <article className="h-full bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col transition-shadow hover:shadow-md">
       <div className="relative h-44 w-full bg-slate-100 overflow-hidden shrink-0">
         {showImage ? (
           <img
@@ -40,23 +41,24 @@ export default function IssueCard({
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-slate-100 via-blue-50/70 to-slate-100 flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center">
             <ImageIcon className="w-7 h-7 text-slate-400/80" aria-hidden="true" />
-            <span className="text-xs font-medium text-slate-500">No photo attached</span>
+            <span className="text-xs font-medium text-slate-500">No damage image</span>
           </div>
         )}
       </div>
 
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display font-bold text-base text-slate-950 leading-snug line-clamp-2">
+          <h3 className="font-display font-bold text-base text-slate-950 leading-snug line-clamp-2 min-h-[2.75rem]">
             {issue.title}
           </h3>
           <IssueStatusBadge status={issue.status} compact />
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-          <span className="font-medium text-[#2052FF]">{issue.category}</span>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500">
+          <IssuePriorityBadge priority={issue.priority} compact />
+          <span className="font-medium text-[#2052FF] truncate">{issue.category}</span>
           <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1 shrink-0">
             <Calendar className="w-3 h-3 text-slate-400" aria-hidden="true" />
             <span className="tabular-nums">{formattedDate}</span>
           </span>
@@ -105,7 +107,7 @@ export default function IssueCard({
               onClick={() => onFocusOnMap(issue)}
               className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              Locate
+              View on Map
             </button>
           )}
         </div>

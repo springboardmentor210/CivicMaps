@@ -1,4 +1,9 @@
-export type IssueStatus = 'Open' | 'In Progress' | 'Resolved';
+
+export type IssueStatus = 'Pending' | 'In Progress' | 'Resolved';
+
+export type IssuePriority = 'Low Priority' | 'Medium Priority' | 'High Priority';
+
+export type IssueSortOption = 'newest' | 'oldest' | 'priority_high';
 
 export type IssueCategory =
   | 'Roads & Potholes'
@@ -18,6 +23,7 @@ export interface CivicIssue {
   title: string;
   description: string;
   category: IssueCategory;
+  priority: IssuePriority;
   location: string;
   coordinates: GeoCoordinates;
   status: IssueStatus;
@@ -70,13 +76,16 @@ export interface IssueFilterParams {
   search?: string;
   category?: IssueCategory | 'All';
   status?: IssueStatus | 'All';
+  priority?: IssuePriority | 'All';
+  sortBy?: IssueSortOption;
 }
 
 export interface ReportIssueInput {
   title: string;
   description: string;
   category: IssueCategory;
+  priority: IssuePriority;
   location: string;
   coordinates: GeoCoordinates;
-  imageFile: File | null;
+  imageFile: File;
 }

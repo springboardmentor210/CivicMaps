@@ -11,6 +11,7 @@ import ReportIssuePage from './pages/ReportIssuePage';
 import SettingsPage from './pages/SettingsPage';
 import SignInPage from './pages/SignInPage';
 import SignUpPage from './pages/SignUpPage';
+import IssueMapPage from './pages/IssueMapPage';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/report-issue" element={<ReportIssuePage />} />
+<Route path="/issue-map" element={<IssueMapPage />} />
           <Route path="/issues" element={<ReportedIssuesPage />} />
           <Route path="/my-reports" element={<MyReportsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />

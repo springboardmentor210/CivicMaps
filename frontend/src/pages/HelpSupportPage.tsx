@@ -9,12 +9,11 @@ import { submitSupportRequest } from '../services/userService';
 const FAQ_ITEMS = [
   {
     q: 'How do I report a new community issue?',
-    a: 'Select "Report an Issue" from the sidebar or dashboard banner, enter the title, category, and description, click the interactive map to place the exact location pin, and attach an optional photo before submitting.',
+    a: 'Select "Report an Issue" from the sidebar or dashboard banner, enter the title, category, priority, and description, click the interactive map to place the exact location pin, and attach a required photo before submitting.',
   },
   {
-    q: 'What do Open, In Progress, and Resolved statuses mean?',
-    a: 'Open means the issue has been logged for moderator or municipal review. In Progress indicates a field crew or department has acknowledged and scheduled work. Resolved confirms the repair or cleanup has been completed.',
-  },
+    q: 'What do Pending, In Progress, and Resolved statuses mean?',
+    a: 'Pending means the issue has been submitted and is awaiting review. In Progress indicates a field crew or department has acknowledged and scheduled work. Resolved confirms the repair or cleanup has been completed.',  },
   {
     q: 'How accurate does the map pin need to be?',
     a: 'Click directly on the street corner, park entrance, or landmark on the Leaflet map, or drag the blue pin to refine coordinates before sending your report.',
