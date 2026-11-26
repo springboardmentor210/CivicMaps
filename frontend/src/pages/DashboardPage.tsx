@@ -63,7 +63,7 @@ export default function DashboardPage() {
             className="relative rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs bg-[#D8E9FF] shrink-0"
           >
             <img
-              src="/assets/aistudio/Smart_City_Park_Panorama_1_ebde5f03.png"
+              src="/assets/smart-city-assets/Smart_City_Park_Panorama_1_ebde5f03.png"
               alt=""
               aria-hidden="true"
               className="absolute inset-0 w-full h-full object-cover object-right"

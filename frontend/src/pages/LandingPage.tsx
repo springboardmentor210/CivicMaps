@@ -106,7 +106,7 @@ export default function LandingPage() {
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-lg p-3">
               <div className="relative rounded-2xl overflow-hidden bg-[#DCEBFF]">
                 <img
-                  src="/assets/aistudio/Smart_City_Park_Panorama_1_ebde5f03.png"
+                  src="/assets/smart-city-assets/Smart_City_Park_Panorama_1_ebde5f03.png"
                   alt="CivicMaps smart city community mapping illustration"
                   className="w-full h-64 sm:h-80 object-cover object-right"
                 />
