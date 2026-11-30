@@ -21,6 +21,12 @@ const userSchema = new mongoose.Schema(
       enum: ['citizen', 'field_worker', 'moderator', 'civic_officer', 'admin'],
       default: 'citizen',
     },
+    resetCodeHash: { type: String, select: false },
+    resetCodeExpires: { type: Date, select: false },
+    resetCodeAttempts: { type: Number, default: 0, select: false },
+    resetCodeSentAt: { type: Date, select: false },
+    resetTokenHash: { type: String, select: false },
+    resetTokenExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );
