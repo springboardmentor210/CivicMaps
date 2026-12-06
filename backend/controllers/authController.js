@@ -2,6 +2,7 @@ const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
 const { hashValue, generateCode, generateResetToken, safeEqual } = require('../utils/resetSecurity');
 const { sendResetCode } = require('../utils/sendEmail');
+const { createNotification } = require('../utils/notify');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -80,6 +81,13 @@ const registerUser = async (req, res) => {
       longitude: hasCoordinates ? lng : null,
       password,
       role: 'citizen', //Default role of user
+    });
+
+    createNotification(user._id, {
+      title: 'Welcome to CivicMaps',
+      message: 'Your account is ready. You can now report issues in your community.',
+    }).catch((error) => {
+      console.error('Welcome notification failed:', error.message);
     });
 
     return res.status(201).json({
