@@ -8,8 +8,12 @@ const reportRoutes = require('./routes/reportRoutes');
 dotenv.config();
 
 const app = express();
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not configured. Check your .env file.');
+  process.exit(1);
+}
 
-app.use(cors({ origin: 'http://localhost:5173' }));
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
