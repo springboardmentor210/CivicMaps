@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 const Report = require('../models/Report');
 
@@ -151,8 +150,40 @@ const getReportById = async (req, res) => {
   }
 };
 
-module.exports = {
-  createReport,
-  getMyReports,
-  getReportById,
+const toIssueResponse = (report) => ({
+  id: report._id,
+  title: report.title,
+  description: report.description,
+  category: report.category,
+  status: report.status,
+  location: report.address,
+  address: report.address,
+  latitude: report.latitude,
+  longitude: report.longitude,
+  images: report.images.map((image) => image.url),
+  createdAt: report.createdAt,
+});
+
+const listIssues = async (req, res) => {
+  try {
+    const filter = {};
+    if (typeof req.query.status === 'string') filter.status = req.query.status;
+    if (typeof req.query.category === 'string') filter.category = req.query.category;
+
+    const reports = await Report.find(filter).sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: reports.length,
+      issues: reports.map(toIssueResponse),
+    });
+  } catch (error) {
+    console.error('List issues failed:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error. Please try again.',
+    });
+  }
 };
+
+module.exports = {createReport, getMyReports, getReportById, listIssues};
