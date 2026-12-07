@@ -3,7 +3,7 @@ const express = require('express');
 const {
   createReport,
   getMyReports,
-  getReportById,
+  getIssueById,
   listIssues,
 } = require('../controllers/reportController');
 
@@ -14,6 +14,6 @@ const router = express.Router();
 router.get('/', protect, listIssues);
 router.post('/', protect, createReport);
 router.get('/my-reports', protect, getMyReports);
-router.get('/:id', protect, getReportById);
+router.get('/:id', protect, getIssueById);
 
 module.exports = router;
