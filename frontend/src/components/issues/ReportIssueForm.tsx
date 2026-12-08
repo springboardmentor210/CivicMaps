@@ -1,124 +1,154 @@
-import { MapPin, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+
+import { MapPin, Trash2, UploadCloud } from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import {
   DEFAULT_MAP_CENTER,
   ISSUE_CATEGORIES,
-  ISSUE_PRIORITIES,
 } from '../../data/sampleIssues';
 import { submitIssue } from '../../services/issueService';
-import type { GeoCoordinates, IssueCategory, IssuePriority } from '../../types/civicmaps';
+import type { GeoCoordinates, IssueCategory } from '../../types/civicmaps';
 import FormField from '../common/FormField';
 import IntegrationNotice from '../common/IntegrationNotice';
 import CommunityMap from '../maps/CommunityMap';
-import IssuePriorityBadge from './IssuePriorityBadge';
 
 interface FormErrors {
   title?: string;
-  category?: string;
-  priority?: string;
   location?: string;
   description?: string;
   image?: string;
 }
 
+interface SelectedImage {
+  file: File;
+  url: string;
+}
+
 export default function ReportIssueForm() {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<IssueCategory>('Roads & Potholes');
-  const [priority, setPriority] = useState<IssuePriority | ''>('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
-  const [coordinates, setCoordinates] = useState<GeoCoordinates>(DEFAULT_MAP_CENTER);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [coordinates, setCoordinates] =
+    useState<GeoCoordinates>(DEFAULT_MAP_CENTER);
+
+  const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewUrlsRef = useRef<string[]>([]);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+
   const [submissionNotice, setSubmissionNotice] = useState<{
+    title: string;
     message: string;
     endpointHint?: string;
-    payloadPreview?: unknown;
   } | null>(null);
 
   useEffect(() => {
     return () => {
-      if (imagePreviewUrl) {
-        URL.revokeObjectURL(imagePreviewUrl);
-      }
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrlsRef.current = [];
     };
-  }, [imagePreviewUrl]);
+  }, []);
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+
+    if (!files.length) return;
 
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      e.target.value = '';
-      setErrors((prev) => ({
-        ...prev,
-        image: 'Please upload a JPG, PNG, or WebP image file.',
-      }));
-      return;
+    const newImages: SelectedImage[] = [];
+    let errorMessage = '';
+
+    for (const file of files) {
+      if (selectedImages.length + newImages.length >= 4) {
+        errorMessage = 'You can upload a maximum of 4 images.';
+        break;
+      }
+
+      if (!allowedTypes.includes(file.type)) {
+        errorMessage = 'Only JPG, PNG, or WebP images are allowed.';
+        continue;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        errorMessage = 'Each image must be 5 MB or less.';
+        continue;
+      }
+
+      const url = URL.createObjectURL(file);
+      previewUrlsRef.current.push(url);
+      newImages.push({ file, url });
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      e.target.value = '';
-      setErrors((prev) => ({
-        ...prev,
-        image: 'Image size must be 5 MB or less.',
-      }));
-      return;
+    if (newImages.length > 0) {
+      setSelectedImages((prev) => [...prev, ...newImages]);
     }
 
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
+    setErrors((prev) => ({
+      ...prev,
+      image: errorMessage || undefined,
+    }));
+
+    e.target.value = '';
+  };
+
+  const handleRemoveImage = (index: number) => {
+    const image = selectedImages[index];
+
+    if (image) {
+      URL.revokeObjectURL(image.url);
+      previewUrlsRef.current = previewUrlsRef.current.filter(
+        (url) => url !== image.url,
+      );
     }
+
+    setSelectedImages((prev) =>
+      prev.filter((_, imageIndex) => imageIndex !== index),
+    );
 
     setErrors((prev) => ({ ...prev, image: undefined }));
-    setImageFile(file);
-    setImagePreviewUrl(URL.createObjectURL(file));
-  };
-
-  const handleRemoveImage = () => {
-    if (imagePreviewUrl) {
-      URL.revokeObjectURL(imagePreviewUrl);
-    }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    setImageFile(null);
-    setImagePreviewUrl(null);
-  };
-
-  const handleReplaceImage = () => {
-    fileInputRef.current?.click();
   };
 
   const validate = (): boolean => {
     const nextErrors: FormErrors = {};
+
     if (!title.trim()) {
       nextErrors.title = 'Please enter a concise issue title.';
     } else if (title.trim().length < 5) {
       nextErrors.title = 'Issue title should be at least 5 characters.';
-    }
-
-    if (!priority) {
-      nextErrors.priority = 'Please select an issue priority.';
+    } else if (title.trim().length > 120) {
+      nextErrors.title = 'Issue title cannot exceed 120 characters.';
     }
 
     if (!location.trim()) {
-      nextErrors.location = 'Please provide a street address, landmark, or area.';
+      nextErrors.location =
+        'Please provide a street address, landmark, or area.';
+    } else if (location.trim().length > 300) {
+      nextErrors.location = 'Location cannot exceed 300 characters.';
     }
 
     if (!description.trim()) {
-      nextErrors.description = 'Please describe the issue so crews know what to inspect.';
+      nextErrors.description =
+        'Please describe the issue so crews know what to inspect.';
     } else if (description.trim().length < 15) {
-      nextErrors.description = 'Description must be at least 15 characters.';
+      nextErrors.description =
+        'Description must be at least 15 characters.';
+    } else if (description.trim().length > 2000) {
+      nextErrors.description =
+        'Description cannot exceed 2000 characters.';
     }
 
-    if (!imageFile) {
-      nextErrors.image = 'Uploading a photo of the damage is required before submitting.';
+    if (selectedImages.length < 2) {
+      nextErrors.image = 'Please upload at least 2 images.';
+    } else if (selectedImages.length > 4) {
+      nextErrors.image = 'You can upload a maximum of 4 images.';
     }
 
     setErrors(nextErrors);
@@ -129,24 +159,27 @@ export default function ReportIssueForm() {
     e.preventDefault();
     setSubmissionNotice(null);
 
-    if (!validate() || !priority || !imageFile) return;
+    if (!validate()) return;
 
     setSubmitting(true);
+
     try {
       const result = await submitIssue({
         title,
         description,
         category,
-        priority,
         location,
         coordinates,
-        imageFile,
+        imageFiles: selectedImages.map((image) => image.file),
       });
 
       setSubmissionNotice({
+        title:
+          result.status === 'success'
+            ? 'Report Submitted Successfully'
+            : 'Report Submission Failed',
         message: result.message,
         endpointHint: result.endpointHint,
-        payloadPreview: result.payloadPreview,
       });
     } finally {
       setSubmitting(false);
@@ -154,19 +187,29 @@ export default function ReportIssueForm() {
   };
 
   const handleReset = () => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current = [];
+
     setTitle('');
     setCategory('Roads & Potholes');
-    setPriority('');
     setLocation('');
     setDescription('');
     setCoordinates(DEFAULT_MAP_CENTER);
-    handleRemoveImage();
+    setSelectedImages([]);
     setErrors({});
     setSubmissionNotice(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+    >
       <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 space-y-4">
         <FormField
           id="issue-title"
@@ -175,48 +218,26 @@ export default function ReportIssueForm() {
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
-            if (errors.title) setErrors((p) => ({ ...p, title: undefined }));
+            if (errors.title) {
+              setErrors((prev) => ({ ...prev, title: undefined }));
+            }
           }}
           placeholder="e.g., Deep pothole near main bus stop"
           error={errors.title}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField
-            as="select"
-            id="issue-category"
-            label="Category"
-            required
-            value={category}
-            onChange={(e) => setCategory(e.target.value as IssueCategory)}
-            options={ISSUE_CATEGORIES.map((c) => ({ label: c, value: c }))}
-          />
-
-          <div className="space-y-1.5">
-            <FormField
-              as="select"
-              id="issue-priority"
-              label="Priority"
-              required
-              value={priority}
-              onChange={(e) => {
-                setPriority(e.target.value as IssuePriority | '');
-                if (errors.priority) setErrors((p) => ({ ...p, priority: undefined }));
-              }}
-              options={[
-                { label: 'Select priority level', value: '' },
-                ...ISSUE_PRIORITIES.map((p) => ({ label: p, value: p })),
-              ]}
-              error={errors.priority}
-            />
-            {priority && (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-500">Selected:</span>
-                <IssuePriorityBadge priority={priority} compact />
-              </div>
-            )}
-          </div>
-        </div>
+        <FormField
+          as="select"
+          id="issue-category"
+          label="Category"
+          required
+          value={category}
+          onChange={(e) => setCategory(e.target.value as IssueCategory)}
+          options={ISSUE_CATEGORIES.map((item) => ({
+            label: item,
+            value: item,
+          }))}
+        />
 
         <FormField
           id="issue-location"
@@ -225,7 +246,9 @@ export default function ReportIssueForm() {
           value={location}
           onChange={(e) => {
             setLocation(e.target.value);
-            if (errors.location) setErrors((p) => ({ ...p, location: undefined }));
+            if (errors.location) {
+              setErrors((prev) => ({ ...prev, location: undefined }));
+            }
           }}
           placeholder="e.g., Main Street, Downtown"
           error={errors.location}
@@ -240,10 +263,15 @@ export default function ReportIssueForm() {
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
-            if (errors.description) setErrors((p) => ({ ...p, description: undefined }));
+            if (errors.description) {
+              setErrors((prev) => ({
+                ...prev,
+                description: undefined,
+              }));
+            }
           }}
           placeholder="Describe the exact location, severity, and any safety hazards..."
-          helperText={`${description.trim().length} characters · Minimum 15 characters recommended`}
+          helperText={`${description.trim().length} characters · Minimum 15 characters`}
           error={errors.description}
         />
 
@@ -252,19 +280,25 @@ export default function ReportIssueForm() {
             htmlFor="issue-image-upload"
             className="block text-sm font-semibold text-slate-900 mb-1.5"
           >
-            Damage Image<span className="text-red-500 ml-0.5">*</span>
+            Damage Images <span className="text-red-500">*</span>
           </label>
+
+          <p className="text-xs text-slate-500 mb-2">
+            Upload 2–4 images. JPG, PNG, or WebP. Maximum 5 MB per image.
+          </p>
 
           <input
             ref={fileInputRef}
             id="issue-image-upload"
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            multiple
             onChange={handleImageChange}
+            disabled={selectedImages.length >= 4}
             className="sr-only"
           />
 
-          {!imagePreviewUrl ? (
+          {selectedImages.length < 4 && (
             <label
               htmlFor="issue-image-upload"
               className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
@@ -274,47 +308,52 @@ export default function ReportIssueForm() {
               }`}
             >
               <UploadCloud
-                className={`w-7 h-7 mb-2 ${errors.image ? 'text-red-500' : 'text-[#2052FF]'}`}
+                className={`w-7 h-7 mb-2 ${
+                  errors.image ? 'text-red-500' : 'text-[#2052FF]'
+                }`}
               />
               <span className="text-sm font-semibold text-slate-800">
-                Click to upload a photo of the damage
+                Click to upload damage images
               </span>
               <span className="text-xs text-slate-500 mt-0.5">
-                Required · JPG, PNG, or WebP up to 5 MB
+                {selectedImages.length}/4 images selected
               </span>
             </label>
-          ) : (
-            <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
-              <img
-                src={imagePreviewUrl}
-                alt="Uploaded damage preview"
-                className="w-full h-48 object-cover"
-              />
-              <div className="p-2.5 bg-white border-t border-slate-100 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-700 truncate">
-                  {imageFile?.name}
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleReplaceImage}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2052FF] hover:text-[#1842D8] px-2 py-1 rounded-lg hover:bg-[#EEF2FF] cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Replace</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveImage}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove</span>
-                  </button>
+          )}
+
+          {selectedImages.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-2 gap-3 mt-3">
+              {selectedImages.map((image, index) => (
+                <div
+                  key={image.url}
+                  className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-100"
+                >
+                  <img
+                    src={image.url}
+                    alt={`Damage preview ${index + 1}`}
+                    className="w-full h-36 object-cover"
+                  />
+
+                  <div className="p-2 bg-white flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-700 truncate">
+                      {image.file.name}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(index)}
+                      aria-label={`Remove image ${index + 1}`}
+                      className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ))}
             </div>
           )}
+
           {errors.image && (
             <p role="alert" className="mt-1 text-xs font-medium text-red-600">
               {errors.image}
@@ -328,11 +367,13 @@ export default function ReportIssueForm() {
             disabled={submitting}
             className="px-6 py-2.5 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] disabled:opacity-60 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer"
           >
-            {submitting ? 'Preparing Submission...' : 'Submit Issue Report'}
+            {submitting ? 'Submitting Report...' : 'Submit Issue Report'}
           </button>
+
           <button
             type="button"
             onClick={handleReset}
+            disabled={submitting}
             className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
           >
             Clear Form
@@ -340,19 +381,13 @@ export default function ReportIssueForm() {
         </div>
 
         {submissionNotice && (
-          <div className="space-y-2.5 pt-1">
+          <div className="pt-1">
             <IntegrationNotice
-              title="Ready for Backend Submission (Integration Pending)"
+              title={submissionNotice.title}
               message={submissionNotice.message}
               endpointHint={submissionNotice.endpointHint}
               onDismiss={() => setSubmissionNotice(null)}
             />
-            {submissionNotice.payloadPreview !== undefined &&
-              submissionNotice.payloadPreview !== null && (
-                <pre className="rounded-xl bg-slate-900 text-slate-100 p-3 text-[11px] font-mono-tabular overflow-x-auto">
-                  {JSON.stringify(submissionNotice.payloadPreview, null, 2)}
-                </pre>
-              )}
           </div>
         )}
       </div>
@@ -363,8 +398,10 @@ export default function ReportIssueForm() {
             <MapPin className="w-4 h-4 text-[#2052FF]" />
             <span>Pin Location on Map</span>
           </h2>
+
           <p className="text-xs text-slate-500 mt-0.5">
-            Click anywhere on the map or drag the blue pin to mark the exact issue coordinates.
+            Click anywhere on the map or drag the blue pin to mark the exact
+            issue coordinates.
           </p>
         </div>
 
@@ -377,7 +414,10 @@ export default function ReportIssueForm() {
         />
 
         <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-slate-600">Selected Coordinates</span>
+          <span className="font-medium text-slate-600">
+            Selected Coordinates
+          </span>
+
           <span className="font-mono-tabular font-semibold text-slate-900">
             {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
           </span>

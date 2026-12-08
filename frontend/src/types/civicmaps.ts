@@ -1,5 +1,9 @@
 
-export type IssueStatus = 'Pending' | 'In Progress' | 'Resolved';
+export type IssueStatus =
+  | 'Pending'
+  | 'In Review'
+  | 'In Progress'
+  | 'Resolved';
 
 export type IssuePriority = 'Low Priority' | 'Medium Priority' | 'High Priority';
 
@@ -18,23 +22,25 @@ export interface GeoCoordinates {
   lng: number;
 }
 
+
 export interface CivicIssue {
   id: string;
   title: string;
   description: string;
   category: IssueCategory;
-  priority: IssuePriority;
+  priority?: IssuePriority;
   location: string;
   coordinates: GeoCoordinates;
   status: IssueStatus;
   reportedAt: string;
   relativeTime: string;
-  reporterId: string;
-  reporterName: string;
+  reporterId?: string;
+  reporterName?: string;
   imageUrl?: string;
-  upvotes: number;
-  commentsCount: number;
+  upvotes?: number;
+  commentsCount?: number;
 }
+
 
 export interface NotificationRecord {
   id: string;
@@ -84,8 +90,7 @@ export interface ReportIssueInput {
   title: string;
   description: string;
   category: IssueCategory;
-  priority: IssuePriority;
   location: string;
   coordinates: GeoCoordinates;
-  imageFile: File;
+  imageFiles: File[];
 }

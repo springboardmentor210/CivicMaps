@@ -16,7 +16,15 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:5173',
+  ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL] : []),
+];
+
+app.use(cors({ origin: allowedOrigins }));
+
+
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
     index: false,

@@ -1,3 +1,4 @@
+
 import { Map, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -11,7 +12,6 @@ import { getCommunityIssues } from '../services/issueService';
 import type {
   CivicIssue,
   IssueCategory,
-  IssuePriority,
   IssueSortOption,
   IssueStatus,
 } from '../types/civicmaps';
@@ -19,9 +19,9 @@ import type {
 export default function ReportedIssuesPage() {
   const navigate = useNavigate();
   const { globalSearch, setGlobalSearch } = useCivicSession();
+
   const [category, setCategory] = useState<IssueCategory | 'All'>('All');
   const [status, setStatus] = useState<IssueStatus | 'All'>('All');
-  const [priority, setPriority] = useState<IssuePriority | 'All'>('All');
   const [sortBy, setSortBy] = useState<IssueSortOption>('newest');
 
   const [issues, setIssues] = useState<CivicIssue[]>([]);
@@ -32,21 +32,23 @@ export default function ReportedIssuesPage() {
   const loadIssues = useCallback(async () => {
     setLoading(true);
     setError(null);
+
     const res = await getCommunityIssues({
       search: globalSearch,
       category,
       status,
-      priority,
       sortBy,
     });
+
     if (res.status === 'error') {
       setError(res.message);
       setIssues([]);
     } else {
       setIssues(res.data || []);
     }
+
     setLoading(false);
-  }, [globalSearch, category, status, priority, sortBy]);
+  }, [globalSearch, category, status, sortBy]);
 
   useEffect(() => {
     void loadIssues();
@@ -56,7 +58,6 @@ export default function ReportedIssuesPage() {
     setGlobalSearch('');
     setCategory('All');
     setStatus('All');
-    setPriority('All');
     setSortBy('newest');
   };
 
@@ -64,7 +65,6 @@ export default function ReportedIssuesPage() {
     globalSearch.trim() !== '' ||
     category !== 'All' ||
     status !== 'All' ||
-    priority !== 'All' ||
     sortBy !== 'newest';
 
   return (
@@ -82,6 +82,7 @@ export default function ReportedIssuesPage() {
                 <Map className="w-4 h-4" />
                 <span>Open Issue Map</span>
               </Link>
+
               <Link
                 to="/report-issue"
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
@@ -100,8 +101,6 @@ export default function ReportedIssuesPage() {
           onCategoryChange={setCategory}
           status={status}
           onStatusChange={setStatus}
-          priority={priority}
-          onPriorityChange={setPriority}
           sortBy={sortBy}
           onSortChange={setSortBy}
           onReset={handleResetFilters}
@@ -114,11 +113,17 @@ export default function ReportedIssuesPage() {
           error={error}
           onRetry={() => void loadIssues()}
           onSelectIssue={setSelectedIssue}
-          onFocusOnMap={(issue) => navigate(`/issue-map?issueId=${encodeURIComponent(issue.id)}`)}
-          emptyTitle={hasActiveFilters ? 'No matching issues found' : 'No reported issues yet'}
+          onFocusOnMap={(issue) =>
+            navigate(`/issue-map?issueId=${encodeURIComponent(issue.id)}`)
+          }
+          emptyTitle={
+            hasActiveFilters
+              ? 'No matching issues found'
+              : 'No reported issues yet'
+          }
           emptyDescription={
             hasActiveFilters
-              ? 'Try adjusting your search keywords, priority, or status filters.'
+              ? 'Try adjusting your search keywords, category, or status filters.'
               : 'Community issue reports from all users will appear here once connected to the backend.'
           }
           emptyAction={
@@ -143,7 +148,10 @@ export default function ReportedIssuesPage() {
         />
       </div>
 
-      <IssueDetailModal issue={selectedIssue} onClose={() => setSelectedIssue(null)} />
+      <IssueDetailModal
+        issue={selectedIssue}
+        onClose={() => setSelectedIssue(null)}
+      />
     </DashboardLayout>
   );
 }

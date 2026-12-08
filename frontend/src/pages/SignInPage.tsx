@@ -5,6 +5,7 @@ import BrandLogo from '../components/common/BrandLogo';
 import FormField from '../components/common/FormField';
 import IntegrationNotice from '../components/common/IntegrationNotice';
 import { loginUser } from '../services/authService';
+import { useCivicSession } from '../hooks/useCivicSession';
 
 interface SignInErrors {
   email?: string;
@@ -12,6 +13,7 @@ interface SignInErrors {
 }
 
 export default function SignInPage() {
+  const { setAuthenticatedSession } = useCivicSession();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,22 +44,38 @@ export default function SignInPage() {
   };
 
   const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setIntegrationNotice(null);
+  e.preventDefault();
+  setIntegrationNotice(null);
 
-    if (!validate()) return;
+  if (!validate()) return;
 
-    setSubmitting(true);
-    try {
-      const result = await loginUser({ email: email.trim(), password, rememberMe });
-      setIntegrationNotice({
-        message: result.message,
-        endpointHint: result.endpointHint,
-      });
-    } finally {
-      setSubmitting(false);
+  setSubmitting(true);
+
+  try {
+    const result = await loginUser({
+      email: email.trim(),
+      password,
+      rememberMe,
+    });
+
+    if (result.status === 'success' && result.data) {
+      setAuthenticatedSession(result.data.user);
+      navigate('/dashboard', { replace: true });
+      return;
     }
-  };
+
+    setIntegrationNotice({
+      message: result.message,
+      endpointHint: result.endpointHint,
+    });
+  } catch (error) {
+    setIntegrationNotice({
+      message: error instanceof Error ? error.message : 'Unable to sign in.',
+    });
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <div className="min-h-screen auth-gradient-bg relative flex flex-col items-center justify-center p-4">
@@ -138,29 +156,18 @@ export default function SignInPage() {
             disabled={submitting}
             className="w-full py-2.5 px-4 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
           >
-            {submitting ? 'Validating...' : 'Sign in'}
+            {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
         {integrationNotice && (
-          <div className="mt-4">
-            <IntegrationNotice
-              message={integrationNotice.message}
-              endpointHint={integrationNotice.endpointHint}
-              action={
-                <button
-                  type="button"
-                  onClick={() => navigate('/dashboard')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#2052FF] hover:bg-[#1842D8] text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Open Frontend Preview Dashboard
-                </button>
-              }
-            />
-          </div>
-        )}
-
-        <div className="my-4 flex items-center gap-3">
+  <div className="mt-4">
+    <IntegrationNotice
+      message={integrationNotice.message}
+      endpointHint={integrationNotice.endpointHint}
+    />
+  </div>
+)}        <div className="my-4 flex items-center gap-3">
           <div className="h-px flex-1 bg-slate-200" />
           <span className="text-xs text-slate-400 font-medium">or</span>
           <div className="h-px flex-1 bg-slate-200" />

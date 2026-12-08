@@ -1,3 +1,4 @@
+
 import { CheckCircle2, Info, MessageSquare, RefreshCw } from 'lucide-react';
 import type { NotificationRecord } from '../../types/civicmaps';
 
@@ -58,15 +59,19 @@ export default function NotificationItem({
         <div className="flex items-start justify-between gap-2">
           <p
             className={`text-xs sm:text-[13px] leading-snug ${
-              !notification.isRead ? 'font-bold text-slate-950' : 'font-semibold text-slate-800'
+              !notification.isRead
+                ? 'font-bold text-slate-950'
+                : 'font-semibold text-slate-800'
             }`}
           >
             {notification.title}
           </p>
+
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="text-[11px] text-slate-400 whitespace-nowrap">
               {notification.timestamp}
             </span>
+
             {!notification.isRead && (
               <span
                 className="w-2 h-2 rounded-full bg-[#2052FF] shrink-0"
@@ -81,15 +86,23 @@ export default function NotificationItem({
           {notification.message}
         </p>
 
-        <div className="mt-1.5 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onToggleRead(notification.id)}
-            className="text-[11px] font-semibold text-[#2052FF] hover:underline cursor-pointer"
-          >
-            {notification.isRead ? 'Mark as unread' : 'Mark as read'}
-          </button>
-        </div>
+        {!notification.isRead && (
+          <div className="mt-1.5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onToggleRead(notification.id)}
+              className="text-[11px] font-semibold text-[#2052FF] hover:underline cursor-pointer"
+            >
+              Mark as read
+            </button>
+          </div>
+        )}
+
+        {notification.isRead && (
+          <p className="mt-1.5 text-[11px] font-medium text-slate-400">
+            Read
+          </p>
+        )}
       </div>
     </div>
   );

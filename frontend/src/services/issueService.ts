@@ -1,4 +1,5 @@
-import { SAMPLE_ISSUES } from '../data/sampleIssues';
+
+import { apiRequest } from './api';
 import type {
   CivicIssue,
   IssueFilterParams,
@@ -7,14 +8,6 @@ import type {
   ServiceResult,
 } from '../types/civicmaps';
 
-/**
- * Issue Service — Backend Integration Contract
- * -------------------------------------------
- * Handles community issue queries, user report retrieval, and new issue submission.
- * Ready for backend API wiring; returns explicit integration_pending responses for
- * mutating endpoints until the backend server is connected.
- */
-
 export interface CommunityStats {
   totalIssues: number;
   pendingCount: number;
@@ -22,159 +15,345 @@ export interface CommunityStats {
   resolvedCount: number;
 }
 
-const PRIORITY_WEIGHT: Record<IssuePriority, number> = {
-  'High Priority': 3,
-  'Medium Priority': 2,
-  'Low Priority': 1,
-};
+interface BackendIssue {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  status: string;
+  location?: string;
+  address?: string;
+  latitude: number;
+  longitude: number;
+  images?: Array<string | { url?: string }>;
+  createdAt: string;
+  reporter?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    name?: string;
+  };
+  isOwner?: boolean;
+}
 
-function filterAndSortIssues(issues: CivicIssue[], params?: IssueFilterParams): CivicIssue[] {
+interface ReportsResponse {
+  success: boolean;
+  count?: number;
+  reports: BackendIssue[];
+}
+
+function getRelativeTime(dateString: string): string {
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return 'Date unavailable';
+  }
+
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+  if (seconds < 604800) return `${Math.floor(seconds / 86400)} days ago`;
+
+  return date.toLocaleDateString();
+}
+
+function mapBackendIssue(issue: BackendIssue): CivicIssue {
+  const reporterName =
+    issue.reporter?.name ||
+    [issue.reporter?.firstName, issue.reporter?.lastName]
+      .filter(Boolean)
+      .join(' ') ||
+    undefined;
+
+  const firstImage = issue.images?.[0];
+
+  const imageUrl =
+    typeof firstImage === 'string' ? firstImage : firstImage?.url;
+
+  const validStatuses = [
+    'Pending',
+    'In Review',
+    'In Progress',
+    'Resolved',
+  ] as const;
+
+  const status = validStatuses.includes(
+    issue.status as (typeof validStatuses)[number],
+  )
+    ? (issue.status as CivicIssue['status'])
+    : 'Pending';
+
+  return {
+    id: issue.id,
+    title: issue.title,
+    description: issue.description,
+    category: issue.category as CivicIssue['category'],
+    location: issue.address || issue.location || 'Location unavailable',
+    coordinates: {
+      lat: Number(issue.latitude),
+      lng: Number(issue.longitude),
+    },
+    status,
+    reportedAt: issue.createdAt,
+    relativeTime: getRelativeTime(issue.createdAt),
+    reporterId: issue.reporter?.id,
+    reporterName,
+    imageUrl,
+  };
+}
+
+function filterAndSortIssues(
+  issues: CivicIssue[],
+  params?: IssueFilterParams,
+): CivicIssue[] {
   if (!params) return issues;
+
   const query = (params.search || '').trim().toLowerCase();
 
   const filtered = issues.filter((issue) => {
     const matchesCategory =
-      !params.category || params.category === 'All' || issue.category === params.category;
+      !params.category ||
+      params.category === 'All' ||
+      issue.category === params.category;
+
     const matchesStatus =
-      !params.status || params.status === 'All' || issue.status === params.status;
+      !params.status ||
+      params.status === 'All' ||
+      issue.status === params.status;
+
     const matchesPriority =
-      !params.priority || params.priority === 'All' || issue.priority === params.priority;
+      !params.priority ||
+      params.priority === 'All' ||
+      issue.priority === params.priority;
+
     const matchesQuery =
       !query ||
       issue.title.toLowerCase().includes(query) ||
       issue.description.toLowerCase().includes(query) ||
       issue.location.toLowerCase().includes(query) ||
       issue.category.toLowerCase().includes(query) ||
-      issue.priority.toLowerCase().includes(query);
+      (issue.priority || '').toLowerCase().includes(query);
 
-    return matchesCategory && matchesStatus && matchesPriority && matchesQuery;
+    return (
+      matchesCategory &&
+      matchesStatus &&
+      matchesPriority &&
+      matchesQuery
+    );
   });
 
-  const sortBy = params.sortBy || 'newest';
   return [...filtered].sort((a, b) => {
-    if (sortBy === 'oldest') {
-      return new Date(a.reportedAt).getTime() - new Date(b.reportedAt).getTime();
+    if (params.sortBy === 'oldest') {
+      return (
+        new Date(a.reportedAt).getTime() -
+        new Date(b.reportedAt).getTime()
+      );
     }
-    if (sortBy === 'priority_high') {
-      const diff = (PRIORITY_WEIGHT[b.priority] ?? 0) - (PRIORITY_WEIGHT[a.priority] ?? 0);
-      if (diff !== 0) return diff;
+
+    if (params.sortBy === 'priority_high') {
+      const weight: Record<IssuePriority, number> = {
+        'High Priority': 3,
+        'Medium Priority': 2,
+        'Low Priority': 1,
+      };
+
+      const priorityDifference =
+        (weight[b.priority!] || 0) - (weight[a.priority!] || 0);
+
+      if (priorityDifference !== 0) return priorityDifference;
     }
-    return new Date(b.reportedAt).getTime() - new Date(a.reportedAt).getTime();
+
+    return (
+      new Date(b.reportedAt).getTime() -
+      new Date(a.reportedAt).getTime()
+    );
   });
 }
 
-/**
- * Expected API: GET /api/v1/issues?search=&category=&status=&priority=&sortBy=
- * Returns ALL community issues across all users (including the current user's reports).
- * Expected Response: 200 OK -> { issues: CivicIssue[] }
- */
+// Get all community reports
 export async function getCommunityIssues(
   params?: IssueFilterParams,
   options?: { simulateError?: boolean },
 ): Promise<ServiceResult<CivicIssue[]>> {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  try {
+    if (options?.simulateError) {
+      throw new Error('Unable to reach the community issues feed.');
+    }
 
-  if (options?.simulateError) {
+    const response = await apiRequest<ReportsResponse>('/api/reports');
+
+    const issues = (response.reports || []).map(mapBackendIssue);
+
+    return {
+      status: 'success',
+      message: 'Community issues loaded successfully.',
+      data: filterAndSortIssues(issues, params),
+      endpointHint: 'GET /api/reports',
+    };
+  } catch (error) {
     return {
       status: 'error',
-      message: 'Unable to reach the community issues feed. Please check your connection and retry.',
-      endpointHint: 'GET /api/v1/issues',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to fetch community issues.',
+      endpointHint: 'GET /api/reports',
     };
   }
-
-  return {
-    status: 'success',
-    message: 'Community issues endpoint ready.',
-    data: filterAndSortIssues(SAMPLE_ISSUES, params),
-    endpointHint: 'GET /api/v1/issues',
-  };
 }
 
-/**
- * Expected API: GET /api/v1/issues/mine?search=&category=&status=&priority=&sortBy=
- * Returns ONLY issues submitted by the currently authenticated user.
- * Expected Response: 200 OK -> { issues: CivicIssue[] }
- */
+// Get reports submitted by the logged-in user
 export async function getMyReports(
   userId: string,
   params?: IssueFilterParams,
   options?: { simulateError?: boolean },
 ): Promise<ServiceResult<CivicIssue[]>> {
-  await new Promise((resolve) => setTimeout(resolve, 140));
+  try {
+    if (options?.simulateError) {
+      throw new Error('Unable to fetch your submitted reports.');
+    }
 
-  if (options?.simulateError) {
-    return {
-      status: 'error',
-      message: 'Unable to fetch your submitted reports. Please retry.',
-      endpointHint: 'GET /api/v1/issues/mine',
-    };
-  }
+    // Authentication identifies the current user on the backend.
+    void userId;
 
-  if (!userId.trim()) {
+    const response = await apiRequest<ReportsResponse>(
+      '/api/reports/my-reports',
+    );
+
+    const reports = (response.reports || []).map(mapBackendIssue);
+
     return {
       status: 'success',
-      message: 'User reports endpoint ready.',
-      data: [],
-      endpointHint: 'GET /api/v1/issues/mine',
+      message: 'Your reports loaded successfully.',
+      data: filterAndSortIssues(reports, params),
+      endpointHint: 'GET /api/reports/my-reports',
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to fetch your reports.',
+      endpointHint: 'GET /api/reports/my-reports',
     };
   }
-
-  const userIssues = SAMPLE_ISSUES.filter((issue) => issue.reporterId === userId);
-  return {
-    status: 'success',
-    message: 'User reports endpoint ready.',
-    data: filterAndSortIssues(userIssues, params),
-    endpointHint: 'GET /api/v1/issues/mine',
-  };
 }
 
-/**
- * Expected API: GET /api/v1/issues/stats
- * Expected Response: 200 OK -> CommunityStats
- */
-export function getCommunityStatsFromPreview(issues: CivicIssue[] = SAMPLE_ISSUES): CommunityStats {
+// Calculate community statistics
+export function getCommunityStatsFromPreview(
+  issues: CivicIssue[] = [],
+): CommunityStats {
   return {
     totalIssues: issues.length,
-    pendingCount: issues.filter((i) => i.status === 'Pending').length,
-    inProgressCount: issues.filter((i) => i.status === 'In Progress').length,
-    resolvedCount: issues.filter((i) => i.status === 'Resolved').length,
+    pendingCount: issues.filter((issue) => issue.status === 'Pending').length,
+    inProgressCount: issues.filter(
+      (issue) => issue.status === 'In Progress',
+    ).length,
+    resolvedCount: issues.filter(
+      (issue) => issue.status === 'Resolved',
+    ).length,
   };
 }
 
-/**
- * Expected API: POST /api/v1/issues (multipart/form-data)
- * FormData fields: title, description, category, priority, status ('Pending'), location, lat, lng, image (File, required)
- * Expected Response: 201 Created -> { issue: CivicIssue }
- */
+// Image upload response
+interface UploadImagesResponse {
+  success: boolean;
+  images: Array<{
+    url: string;
+    storageKey: string;
+    provider: 'local';
+  }>;
+}
+
+// Report creation response
+interface CreateReportResponse {
+  success: boolean;
+  message?: string;
+  report?: {
+    id?: string;
+    _id?: string;
+  };
+}
+
+// Submit a new report
 export async function submitIssue(
   input: ReportIssueInput,
-): Promise<ServiceResult<{ preparedPayload: Record<string, unknown> }>> {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+): Promise<ServiceResult<{ id?: string }>> {
+  try {
+    if (input.imageFiles.length < 2 || input.imageFiles.length > 4) {
+      throw new Error('Please upload between 2 and 4 images.');
+    }
 
-  const preparedPayload = {
-    title: input.title.trim(),
-    description: input.description.trim(),
-    category: input.category,
-    priority: input.priority,
-    status: 'Pending',
-    location: input.location.trim(),
-    coordinates: {
-      lat: Number(input.coordinates.lat.toFixed(6)),
-      lng: Number(input.coordinates.lng.toFixed(6)),
-    },
-    attachment: {
-      name: input.imageFile.name,
-      type: input.imageFile.type,
-      sizeBytes: input.imageFile.size,
-    },
-  };
+    // Step 1: Upload report images.
+    const formData = new FormData();
 
-  return {
-    status: 'integration_pending',
-    message:
-      'Issue submission API is not connected yet. Your report has NOT been saved to a database, but the multipart payload (including priority and required damage image) is validated and ready for POST /api/v1/issues.',
-    endpointHint: 'POST /api/v1/issues',
-    data: { preparedPayload },
-    payloadPreview: preparedPayload,
-  };
+    input.imageFiles.forEach((file) => {
+      formData.append('images', file);
+    });
+
+    const uploadResponse = await apiRequest<UploadImagesResponse>(
+      '/api/uploads/images',
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+
+    if (
+      !uploadResponse.success ||
+      !Array.isArray(uploadResponse.images) ||
+      uploadResponse.images.length !== input.imageFiles.length
+    ) {
+      throw new Error('Image upload failed. Please try again.');
+    }
+
+    // Step 2: Prepare report details.
+    const payload = {
+      title: input.title.trim(),
+      description: input.description.trim(),
+      category: input.category,
+      images: uploadResponse.images,
+      latitude: Number(input.coordinates.lat.toFixed(6)),
+      longitude: Number(input.coordinates.lng.toFixed(6)),
+      address: input.location.trim(),
+    };
+
+    // Step 3: Submit the report.
+    const reportResponse = await apiRequest<CreateReportResponse>(
+      '/api/reports',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+
+    if (!reportResponse.success) {
+      throw new Error(
+        reportResponse.message || 'Unable to submit your report.',
+      );
+    }
+
+    return {
+      status: 'success',
+      message:
+        reportResponse.message ||
+        'Your report was submitted successfully.',
+      data: {
+        id: reportResponse.report?.id || reportResponse.report?._id,
+      },
+      endpointHint: 'POST /api/uploads/images → POST /api/reports',
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to submit your report.',
+      endpointHint: 'POST /api/uploads/images → POST /api/reports',
+    };
+  }
 }

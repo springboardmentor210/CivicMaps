@@ -12,7 +12,12 @@ interface TopbarProps {
 export default function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, globalSearch, setGlobalSearch } = useCivicSession();
+  const {
+  user,
+  globalSearch,
+  setGlobalSearch,
+  clearAuthenticatedSession,
+} = useCivicSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -35,11 +40,11 @@ export default function Topbar({ onOpenMobileMenu }: TopbarProps) {
   };
 
   const handleLogout = async () => {
-    setMenuOpen(false);
-    await logoutUser();
-    navigate('/signin');
-  };
-
+  setMenuOpen(false);
+  await logoutUser();
+  clearAuthenticatedSession();
+  navigate('/signin', { replace: true });
+};
   return (
     <header className="h-16 bg-white border-b border-slate-200/80 px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 relative z-30">
       <div className="flex items-center gap-3 shrink-0">

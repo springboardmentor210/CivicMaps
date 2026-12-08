@@ -1,3 +1,4 @@
+
 import L from 'leaflet';
 import { Crosshair, MapPin, Minus, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -22,6 +23,8 @@ function getMarkerColors(status: IssueStatus): { fill: string; symbol: string } 
   switch (status) {
     case 'Pending':
       return { fill: '#2052FF', symbol: '!' };
+    case 'In Review':
+      return { fill: '#8B5CF6', symbol: '?' };
     case 'In Progress':
       return { fill: '#F59E0B', symbol: '◷' };
     case 'Resolved':
@@ -34,6 +37,7 @@ function getMarkerColors(status: IssueStatus): { fill: string; symbol: string } 
 function createPinIcon(status: IssueStatus, isFocused: boolean): L.DivIcon {
   const { fill, symbol } = getMarkerColors(status);
   const scale = isFocused ? 1.18 : 1;
+
   return L.divIcon({
     className: 'civic-custom-pin',
     iconSize: [34, 42],
@@ -65,6 +69,17 @@ function createPickerIcon(): L.DivIcon {
   });
 }
 
+function isValidCoordinates(coords: GeoCoordinates): boolean {
+  return (
+    Number.isFinite(coords.lat) &&
+    Number.isFinite(coords.lng) &&
+    coords.lat >= -90 &&
+    coords.lat <= 90 &&
+    coords.lng >= -180 &&
+    coords.lng <= 180
+  );
+}
+
 export default function CommunityMap({
   issues = [],
   heightClassName = 'h-[320px]',
@@ -87,7 +102,11 @@ export default function CommunityMap({
     const containerEl = containerRef.current;
     if (!containerEl || mapRef.current) return;
 
-    const initialCenter = pickedCoordinates || DEFAULT_MAP_CENTER;
+    const initialCenter =
+      pickedCoordinates && isValidCoordinates(pickedCoordinates)
+        ? pickedCoordinates
+        : DEFAULT_MAP_CENTER;
+
     const map = L.map(containerEl, {
       center: [initialCenter.lat, initialCenter.lng],
       zoom: 13,
@@ -108,6 +127,7 @@ export default function CommunityMap({
     const resizeObserver = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
     });
+
     resizeObserver.observe(containerEl);
 
     return () => {
@@ -131,6 +151,7 @@ export default function CommunityMap({
     };
 
     map.on('click', handleClick);
+
     return () => {
       map.off('click', handleClick);
     };
@@ -139,22 +160,37 @@ export default function CommunityMap({
   // Render picked location marker
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !pickLocationMode || !pickedCoordinates) return;
+
+    if (
+      !map ||
+      !pickLocationMode ||
+      !pickedCoordinates ||
+      !isValidCoordinates(pickedCoordinates)
+    ) {
+      return;
+    }
 
     if (!pickerMarkerRef.current) {
-      pickerMarkerRef.current = L.marker([pickedCoordinates.lat, pickedCoordinates.lng], {
-        icon: createPickerIcon(),
-        draggable: true,
-      }).addTo(map);
+      pickerMarkerRef.current = L.marker(
+        [pickedCoordinates.lat, pickedCoordinates.lng],
+        {
+          icon: createPickerIcon(),
+          draggable: true,
+        },
+      ).addTo(map);
 
       pickerMarkerRef.current.on('dragend', () => {
         const pos = pickerMarkerRef.current?.getLatLng();
+
         if (pos && onPickCoordinates) {
           onPickCoordinates({ lat: pos.lat, lng: pos.lng });
         }
       });
     } else {
-      pickerMarkerRef.current.setLatLng([pickedCoordinates.lat, pickedCoordinates.lng]);
+      pickerMarkerRef.current.setLatLng([
+        pickedCoordinates.lat,
+        pickedCoordinates.lng,
+      ]);
     }
   }, [pickLocationMode, pickedCoordinates, onPickCoordinates]);
 
@@ -162,38 +198,60 @@ export default function CommunityMap({
   useEffect(() => {
     const map = mapRef.current;
     const layer = markersLayerRef.current;
+
     if (!map || !layer) return;
 
     layer.clearLayers();
     markersByIdRef.current.clear();
 
-    // Subtle current neighborhood user anchor marker matching Canva reference
-    L.circleMarker([DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng], {
-      radius: 15,
-      color: '#2052FF',
-      weight: 1,
-      opacity: 0.25,
-      fillColor: '#2052FF',
-      fillOpacity: 0.16,
-      interactive: false,
-    }).addTo(layer);
+    // Subtle current neighborhood user anchor marker
+    L.circleMarker(
+      [DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng],
+      {
+        radius: 15,
+        color: '#2052FF',
+        weight: 1,
+        opacity: 0.25,
+        fillColor: '#2052FF',
+        fillOpacity: 0.16,
+        interactive: false,
+      },
+    ).addTo(layer);
 
-    L.circleMarker([DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng], {
-      radius: 6,
-      color: '#FFFFFF',
-      weight: 2.5,
-      fillColor: '#2052FF',
-      fillOpacity: 1,
-      interactive: false,
-    }).addTo(layer);
+    L.circleMarker(
+      [DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng],
+      {
+        radius: 6,
+        color: '#FFFFFF',
+        weight: 2.5,
+        fillColor: '#2052FF',
+        fillOpacity: 1,
+        interactive: false,
+      },
+    ).addTo(layer);
 
     issues.forEach((issue) => {
+      const { lat, lng } = issue.coordinates;
+
+      // Skip invalid coordinates from API responses
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        return;
+      }
+
       const isFocused = focusedIssueId === issue.id;
-      const marker = L.marker([issue.coordinates.lat, issue.coordinates.lng], {
+
+      const marker = L.marker([lat, lng], {
         icon: createPinIcon(issue.status, isFocused),
       });
 
-      // Build popup safely via DOM textContent to prevent HTML injection
+      // Build popup safely using DOM textContent
       const popupEl = document.createElement('div');
       popupEl.className = 'min-w-[210px]';
 
@@ -215,7 +273,7 @@ export default function CommunityMap({
       metaEl.style.fontSize = '11px';
       metaEl.style.color = '#64748B';
       metaEl.style.marginBottom = '8px';
-      metaEl.textContent = `${issue.category} · ${issue.priority}`;
+      metaEl.textContent = issue.category;
 
       const footerEl = document.createElement('div');
       footerEl.style.display = 'flex';
@@ -226,13 +284,9 @@ export default function CommunityMap({
       const statusEl = document.createElement('span');
       statusEl.style.fontSize = '11px';
       statusEl.style.fontWeight = '600';
-      statusEl.style.color =
-        issue.status === 'Pending'
-          ? '#2052FF'
-          : issue.status === 'In Progress'
-            ? '#CA8A04'
-            : '#16A34A';
+      statusEl.style.color = getMarkerColors(issue.status).fill;
       statusEl.textContent = issue.status;
+
       footerEl.appendChild(statusEl);
 
       if (onSelectIssue) {
@@ -248,6 +302,7 @@ export default function CommunityMap({
         inspectBtn.style.padding = '3px 8px';
         inspectBtn.style.cursor = 'pointer';
         inspectBtn.addEventListener('click', () => onSelectIssue(issue));
+
         footerEl.appendChild(inspectBtn);
       }
 
@@ -258,30 +313,51 @@ export default function CommunityMap({
 
       marker.bindPopup(popupEl, { className: 'civic-map-popup' });
       marker.addTo(layer);
+
       markersByIdRef.current.set(issue.id, marker);
     });
   }, [issues, focusedIssueId, onSelectIssue]);
 
-  // Center and open popup whenever an issue is focused (supports repeated Locate clicks)
+  // Center and open popup whenever an issue is focused
   useEffect(() => {
     const map = mapRef.current;
+
     if (!map || !focusedIssueId) return;
 
-    const targetIssue = issues.find((item) => item.id === focusedIssueId);
+    const targetIssue = issues.find(
+      (item) =>
+        item.id === focusedIssueId &&
+        isValidCoordinates(item.coordinates),
+    );
+
     const marker = markersByIdRef.current.get(focusedIssueId);
+
     if (!targetIssue || !marker) return;
 
-    map.setView([targetIssue.coordinates.lat, targetIssue.coordinates.lng], 15, {
-      animate: true,
-    });
+    map.setView(
+      [targetIssue.coordinates.lat, targetIssue.coordinates.lng],
+      15,
+      { animate: true },
+    );
+
     marker.openPopup();
   }, [focusedIssueId, focusTrigger, issues]);
 
   const handleZoomIn = () => mapRef.current?.zoomIn();
+
   const handleZoomOut = () => mapRef.current?.zoomOut();
+
   const handleRecenter = () => {
-    const target = pickedCoordinates || DEFAULT_MAP_CENTER;
-    mapRef.current?.setView([target.lat, target.lng], 13, { animate: true });
+    const target =
+      pickedCoordinates && isValidCoordinates(pickedCoordinates)
+        ? pickedCoordinates
+        : DEFAULT_MAP_CENTER;
+
+    mapRef.current?.setView(
+      [target.lat, target.lng],
+      13,
+      { animate: true },
+    );
   };
 
   return (
@@ -290,7 +366,7 @@ export default function CommunityMap({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Custom Map Zoom & Recenter Controls matching Canva reference */}
+      {/* Custom Map Zoom & Recenter Controls */}
       <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <button
@@ -301,6 +377,7 @@ export default function CommunityMap({
           >
             <Plus className="w-4 h-4" />
           </button>
+
           <button
             type="button"
             onClick={handleZoomOut}
@@ -322,31 +399,46 @@ export default function CommunityMap({
         </button>
       </div>
 
-      {/* Pick Location helper pill when in report form */}
+      {/* Pick Location helper pill */}
       {pickLocationMode && (
         <div className="absolute top-3 left-3 z-20 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-2 text-xs font-medium text-slate-700">
           <MapPin className="w-3.5 h-3.5 text-[#2052FF] shrink-0" />
-          <span>Click anywhere on the map or drag pin to set location</span>
+          <span>
+            Click anywhere on the map or drag pin to set location
+          </span>
         </div>
       )}
 
       {/* Map Status Legend */}
       {showLegend && !pickLocationMode && (
-        <div className="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-semibold text-slate-700">
+        <div className="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-semibold text-slate-700 flex-wrap">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-3.5 rounded-full bg-[#2052FF] text-white text-[9px] flex items-center justify-center font-bold">
               !
             </span>
             Pending
           </span>
+
           <span className="text-slate-300">|</span>
+
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded-full bg-[#8B5CF6] text-white text-[9px] flex items-center justify-center font-bold">
+              ?
+            </span>
+            In Review
+          </span>
+
+          <span className="text-slate-300">|</span>
+
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-3.5 rounded-full bg-amber-400 text-white text-[9px] flex items-center justify-center font-bold">
               ◷
             </span>
             In Progress
           </span>
+
           <span className="text-slate-300">|</span>
+
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white text-[9px] flex items-center justify-center font-bold">
               ✓

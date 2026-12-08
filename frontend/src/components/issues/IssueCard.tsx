@@ -1,4 +1,11 @@
-import { Calendar, ImageIcon, MapPin, MessageSquare, ThumbsUp } from 'lucide-react';
+
+import {
+  Calendar,
+  ImageIcon,
+  MapPin,
+  MessageSquare,
+  ThumbsUp,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { CivicIssue } from '../../types/civicmaps';
 import IssuePriorityBadge from './IssuePriorityBadge';
@@ -19,11 +26,14 @@ export default function IssueCard({
 }: IssueCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
 
-  const formattedDate = new Date(issue.reportedAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const formattedDate = new Date(issue.reportedAt).toLocaleDateString(
+    'en-US',
+    {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    },
+  );
 
   const showImage = Boolean(issue.imageUrl) && !imageFailed;
 
@@ -41,7 +51,9 @@ export default function IssueCard({
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-slate-100 via-blue-50/70 to-slate-100 flex flex-col items-center justify-center gap-1.5 text-slate-400 px-4 text-center">
             <ImageIcon className="w-7 h-7 text-slate-400/80" aria-hidden="true" />
-            <span className="text-xs font-medium text-slate-500">No damage image</span>
+            <span className="text-xs font-medium text-slate-500">
+              No damage image
+            </span>
           </div>
         )}
       </div>
@@ -55,9 +67,16 @@ export default function IssueCard({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500">
-          <IssuePriorityBadge priority={issue.priority} compact />
-          <span className="font-medium text-[#2052FF] truncate">{issue.category}</span>
+          {issue.priority && (
+            <IssuePriorityBadge priority={issue.priority} compact />
+          )}
+
+          <span className="font-medium text-[#2052FF] truncate">
+            {issue.category}
+          </span>
+
           <span aria-hidden="true">·</span>
+
           <span className="inline-flex items-center gap-1 shrink-0">
             <Calendar className="w-3 h-3 text-slate-400" aria-hidden="true" />
             <span className="tabular-nums">{formattedDate}</span>
@@ -71,23 +90,44 @@ export default function IssueCard({
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5 min-w-0">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-            <span className="truncate font-medium text-slate-700">{issue.location}</span>
+            <span className="truncate font-medium text-slate-700">
+              {issue.location}
+            </span>
           </span>
-          <div className="flex items-center gap-3 shrink-0 font-mono-tabular text-[11px]">
-            <span className="inline-flex items-center gap-1" title="Community confirmations">
-              <ThumbsUp className="w-3 h-3 text-slate-400" aria-hidden="true" />
-              {issue.upvotes}
-            </span>
-            <span className="inline-flex items-center gap-1" title="Comments">
-              <MessageSquare className="w-3 h-3 text-slate-400" aria-hidden="true" />
-              {issue.commentsCount}
-            </span>
-          </div>
+
+          {(issue.upvotes !== undefined ||
+            issue.commentsCount !== undefined) && (
+            <div className="flex items-center gap-3 shrink-0 font-mono-tabular text-[11px]">
+              {issue.upvotes !== undefined && (
+                <span
+                  className="inline-flex items-center gap-1"
+                  title="Community confirmations"
+                >
+                  <ThumbsUp className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                  {issue.upvotes}
+                </span>
+              )}
+
+              {issue.commentsCount !== undefined && (
+                <span
+                  className="inline-flex items-center gap-1"
+                  title="Comments"
+                >
+                  <MessageSquare className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                  {issue.commentsCount}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {showReporter && (
           <p className="mt-1.5 text-[11px] text-slate-400 truncate">
-            Reported by {issue.reporterName} · {issue.relativeTime}
+            {issue.reporterName
+              ? `Reported by ${issue.reporterName}`
+              : 'Community report'}
+            {' · '}
+            {issue.relativeTime}
           </p>
         )}
 
@@ -101,6 +141,7 @@ export default function IssueCard({
               View Details
             </button>
           )}
+
           {onFocusOnMap && (
             <button
               type="button"

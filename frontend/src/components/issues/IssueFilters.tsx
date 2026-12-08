@@ -1,12 +1,11 @@
+
 import { RotateCcw, Search } from 'lucide-react';
 import {
   ISSUE_CATEGORIES,
-  ISSUE_PRIORITIES,
   ISSUE_STATUSES,
 } from '../../data/sampleIssues';
 import type {
   IssueCategory,
-  IssuePriority,
   IssueSortOption,
   IssueStatus,
 } from '../../types/civicmaps';
@@ -18,8 +17,6 @@ interface IssueFiltersProps {
   onCategoryChange: (value: IssueCategory | 'All') => void;
   status: IssueStatus | 'All';
   onStatusChange: (value: IssueStatus | 'All') => void;
-  priority: IssuePriority | 'All';
-  onPriorityChange: (value: IssuePriority | 'All') => void;
   sortBy: IssueSortOption;
   onSortChange: (value: IssueSortOption) => void;
   onReset: () => void;
@@ -33,8 +30,6 @@ export default function IssueFilters({
   onCategoryChange,
   status,
   onStatusChange,
-  priority,
-  onPriorityChange,
   sortBy,
   onSortChange,
   onReset,
@@ -44,13 +39,12 @@ export default function IssueFilters({
     search.trim() !== '' ||
     category !== 'All' ||
     status !== 'All' ||
-    priority !== 'All' ||
     sortBy !== 'newest';
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="relative md:col-span-5">
+        <div className="relative md:col-span-6">
           <Search
             className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -68,7 +62,9 @@ export default function IssueFilters({
         <div className="md:col-span-3">
           <select
             value={category}
-            onChange={(e) => onCategoryChange(e.target.value as IssueCategory | 'All')}
+            onChange={(e) =>
+              onCategoryChange(e.target.value as IssueCategory | 'All')
+            }
             aria-label="Filter by category"
             className="w-full rounded-xl border border-slate-200 bg-white focus:border-[#2052FF] focus:outline-none px-3.5 py-2 text-sm text-slate-800"
           >
@@ -81,23 +77,7 @@ export default function IssueFilters({
           </select>
         </div>
 
-        <div className="md:col-span-2">
-          <select
-            value={priority}
-            onChange={(e) => onPriorityChange(e.target.value as IssuePriority | 'All')}
-            aria-label="Filter by priority"
-            className="w-full rounded-xl border border-slate-200 bg-white focus:border-[#2052FF] focus:outline-none px-3.5 py-2 text-sm text-slate-800"
-          >
-            <option value="All">All Priorities</option>
-            {ISSUE_PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <select
             value={sortBy}
             onChange={(e) => onSortChange(e.target.value as IssueSortOption)}
@@ -106,15 +86,19 @@ export default function IssueFilters({
           >
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
-            <option value="priority_high">Highest Priority</option>
           </select>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter by status"
+        >
           {(['All', ...ISSUE_STATUSES] as const).map((st) => {
             const active = status === st;
+
             return (
               <button
                 key={st}
@@ -137,6 +121,7 @@ export default function IssueFilters({
             Showing <strong className="text-slate-900">{totalResults}</strong>{' '}
             {totalResults === 1 ? 'issue' : 'issues'}
           </span>
+
           {hasActiveFilters && (
             <button
               type="button"

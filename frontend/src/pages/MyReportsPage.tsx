@@ -11,7 +11,6 @@ import { getMyReports } from '../services/issueService';
 import type {
   CivicIssue,
   IssueCategory,
-  IssuePriority,
   IssueSortOption,
   IssueStatus,
 } from '../types/civicmaps';
@@ -22,7 +21,6 @@ export default function MyReportsPage() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<IssueCategory | 'All'>('All');
   const [status, setStatus] = useState<IssueStatus | 'All'>('All');
-  const [priority, setPriority] = useState<IssuePriority | 'All'>('All');
   const [sortBy, setSortBy] = useState<IssueSortOption>('newest');
 
   const [reports, setReports] = useState<CivicIssue[]>([]);
@@ -37,7 +35,6 @@ export default function MyReportsPage() {
       search,
       category,
       status,
-      priority,
       sortBy,
     });
     if (res.status === 'error') {
@@ -47,7 +44,7 @@ export default function MyReportsPage() {
       setReports(res.data || []);
     }
     setLoading(false);
-  }, [user.id, search, category, status, priority, sortBy]);
+  }, [user.id, search, category, status,sortBy]);
 
   useEffect(() => {
     void loadReports();
@@ -57,7 +54,6 @@ export default function MyReportsPage() {
     setSearch('');
     setCategory('All');
     setStatus('All');
-    setPriority('All');
     setSortBy('newest');
   };
 
@@ -65,7 +61,6 @@ export default function MyReportsPage() {
     search.trim() !== '' ||
     category !== 'All' ||
     status !== 'All' ||
-    priority !== 'All' ||
     sortBy !== 'newest';
 
   return (
@@ -96,8 +91,6 @@ export default function MyReportsPage() {
           onCategoryChange={setCategory}
           status={status}
           onStatusChange={setStatus}
-          priority={priority}
-          onPriorityChange={setPriority}
           sortBy={sortBy}
           onSortChange={setSortBy}
           onReset={handleReset}
@@ -115,7 +108,7 @@ export default function MyReportsPage() {
           emptyTitle={hasActiveFilters ? 'No reports match your criteria' : 'No reports submitted yet'}
           emptyDescription={
             hasActiveFilters
-              ? 'Try adjusting your search keywords, priority, or filter selections.'
+              ? 'Try adjusting your search keywords or filter selections.'
               : 'Issues you report will appear here once submitted and connected to the backend.'
           }
           emptyAction={

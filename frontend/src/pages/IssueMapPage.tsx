@@ -11,7 +11,6 @@ import { getCommunityIssues } from '../services/issueService';
 import type {
   CivicIssue,
   IssueCategory,
-  IssuePriority,
   IssueSortOption,
   IssueStatus,
 } from '../types/civicmaps';
@@ -23,7 +22,6 @@ export default function IssueMapPage() {
   const { globalSearch, setGlobalSearch } = useCivicSession();
   const [category, setCategory] = useState<IssueCategory | 'All'>('All');
   const [status, setStatus] = useState<IssueStatus | 'All'>('All');
-  const [priority, setPriority] = useState<IssuePriority | 'All'>('All');
   const [sortBy, setSortBy] = useState<IssueSortOption>('newest');
 
   const [issues, setIssues] = useState<CivicIssue[]>([]);
@@ -47,7 +45,6 @@ export default function IssueMapPage() {
       search: globalSearch,
       category,
       status,
-      priority,
       sortBy,
     });
     if (res.status === 'error') {
@@ -57,7 +54,7 @@ export default function IssueMapPage() {
       setIssues(res.data || []);
     }
     setLoading(false);
-  }, [globalSearch, category, status, priority, sortBy]);
+  }, [globalSearch, category, status, sortBy]);
 
   useEffect(() => {
     void loadIssues();
@@ -67,7 +64,6 @@ export default function IssueMapPage() {
     setGlobalSearch('');
     setCategory('All');
     setStatus('All');
-    setPriority('All');
     setSortBy('newest');
     setFocusedIssueId(null);
   };
@@ -77,7 +73,7 @@ export default function IssueMapPage() {
       <div className="max-w-7xl mx-auto space-y-5">
         <PageHeader
           title="Issue Map"
-          subtitle="Interactive map of all reported civic issues. Click any marker to view title, category, priority, status, and location."
+          subtitle="Interactive map of all reported civic issues. Click any marker to view its title, category, status, and location."
           actions={
             <Link
               to="/report-issue"
@@ -96,8 +92,6 @@ export default function IssueMapPage() {
           onCategoryChange={setCategory}
           status={status}
           onStatusChange={setStatus}
-          priority={priority}
-          onPriorityChange={setPriority}
           sortBy={sortBy}
           onSortChange={setSortBy}
           onReset={handleResetFilters}

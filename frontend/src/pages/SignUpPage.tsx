@@ -5,6 +5,7 @@ import BrandLogo from '../components/common/BrandLogo';
 import FormField from '../components/common/FormField';
 import IntegrationNotice from '../components/common/IntegrationNotice';
 import { registerUser } from '../services/authService';
+import { useCivicSession } from '../hooks/useCivicSession';
 
 interface SignUpErrors {
   firstName?: string;
@@ -16,6 +17,7 @@ interface SignUpErrors {
 }
 
 export default function SignUpPage() {
+  const { setAuthenticatedSession } = useCivicSession();
   const navigate = useNavigate();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -65,29 +67,40 @@ export default function SignUpPage() {
   };
 
   const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setIntegrationNotice(null);
+  e.preventDefault();
+  setIntegrationNotice(null);
 
-    if (!validate()) return;
+  if (!validate()) return;
 
-    setSubmitting(true);
-    try {
-      const result = await registerUser({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        email: email.trim(),
-        location: location.trim(),
-        password,
-      });
+  setSubmitting(true);
 
-      setIntegrationNotice({
-        message: result.message,
-        endpointHint: result.endpointHint,
-      });
-    } finally {
-      setSubmitting(false);
+  try {
+    const result = await registerUser({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      location: location.trim(),
+      password,
+    });
+
+    if (result.status === 'success' && result.data) {
+      setAuthenticatedSession(result.data.user);
+      navigate('/dashboard', { replace: true });
+      return;
     }
-  };
+
+    setIntegrationNotice({
+      message: result.message,
+      endpointHint: result.endpointHint,
+    });
+  } catch (error) {
+    setIntegrationNotice({
+      message: error instanceof Error ? error.message : 'Unable to create your account.',
+    });
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <div className="min-h-screen auth-gradient-bg relative flex flex-col items-center justify-center p-2.5 sm:p-3">
@@ -209,28 +222,19 @@ export default function SignUpPage() {
             disabled={submitting}
             className="w-full mt-1 py-2 px-4 rounded-xl bg-[#2052FF] hover:bg-[#1842D8] disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
           >
-            {submitting ? 'Validating...' : 'Sign up'}
+            {submitting ? 'Creating account...' : 'Sign up'}
           </button>
         </form>
 
         {integrationNotice && (
-          <div className="mt-2.5">
-            <IntegrationNotice
-              compact
-              message={integrationNotice.message}
-              endpointHint={integrationNotice.endpointHint}
-              action={
-                <button
-                  type="button"
-                  onClick={() => navigate('/signin')}
-                  className="px-3 py-1 rounded-lg bg-[#2052FF] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Back to Sign In
-                </button>
-              }
-            />
-          </div>
-        )}
+  <div className="mt-2.5">
+    <IntegrationNotice
+      compact
+      message={integrationNotice.message}
+      endpointHint={integrationNotice.endpointHint}
+    />
+  </div>
+)}
 
         <div className="my-2 flex items-center gap-3">
           <div className="h-px flex-1 bg-slate-200" />

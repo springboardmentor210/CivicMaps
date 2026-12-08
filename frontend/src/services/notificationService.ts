@@ -1,53 +1,118 @@
-import { SAMPLE_NOTIFICATIONS } from '../data/sampleNotifications';
 import type { NotificationRecord, ServiceResult } from '../types/civicmaps';
+import { apiRequest } from './api';
 
-/**
- * Notification Service — Backend Integration Contract
- * --------------------------------------------------
- * Handles notification retrieval and read/unread state synchronization.
- */
+interface BackendNotification {
+  id: string;
+  title: string;
+  message: string;
+  issueId?: string;
+  read: boolean;
+  createdAt: string;
+}
 
-/**
- * Expected API: GET /api/v1/notifications
- * Expected Response: 200 OK -> { notifications: NotificationRecord[] }
- */
-export async function getNotifications(): Promise<ServiceResult<NotificationRecord[]>> {
-  await new Promise((resolve) => setTimeout(resolve, 100));
+interface NotificationsApiResponse {
+  success: boolean;
+  unreadCount: number;
+  notifications: BackendNotification[];
+}
 
+interface NotificationApiResponse {
+  success: boolean;
+  notification: BackendNotification;
+}
+
+interface MarkAllApiResponse {
+  success: boolean;
+  updated: number;
+}
+
+function mapNotification(
+  notification: BackendNotification,
+): NotificationRecord {
   return {
-    status: 'success',
-    message: 'Loaded local development preview notifications.',
-    data: SAMPLE_NOTIFICATIONS,
-    endpointHint: 'GET /api/v1/notifications',
+    id: notification.id,
+    type: 'system',
+    title: notification.title,
+    message: notification.message,
+    timestamp: notification.createdAt,
+    isRead: notification.read,
+    issueId: notification.issueId,
   };
 }
 
-/**
- * Expected API: PATCH /api/v1/notifications/:id
- * Request Body: { isRead: boolean }
- * Expected Response: 200 OK -> { notification: NotificationRecord }
- */
+export async function getNotifications(
+  unreadOnly = false,
+): Promise<ServiceResult<NotificationRecord[]>> {
+  try {
+    const endpoint = unreadOnly
+      ? '/api/notifications?unread=true'
+      : '/api/notifications';
+
+    const response =
+      await apiRequest<NotificationsApiResponse>(endpoint);
+
+    return {
+      status: 'success',
+      message: 'Notifications loaded successfully.',
+      data: response.notifications.map(mapNotification),
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to load notifications.',
+    };
+  }
+}
+
 export async function markNotificationRead(
   notificationId: string,
-  isRead: boolean,
 ): Promise<ServiceResult<{ id: string; isRead: boolean }>> {
-  return {
-    status: 'integration_pending',
-    message: `Updated in local preview only. Connect PATCH /api/v1/notifications/${notificationId} to persist read status.`,
-    endpointHint: `PATCH /api/v1/notifications/${notificationId}`,
-    data: { id: notificationId, isRead },
-  };
+  try {
+    const response = await apiRequest<NotificationApiResponse>(
+      `/api/notifications/${notificationId}/read`,
+      { method: 'PATCH' },
+    );
+
+    return {
+      status: 'success',
+      message: 'Notification marked as read.',
+      data: {
+        id: response.notification.id,
+        isRead: response.notification.read,
+      },
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to update notification.',
+    };
+  }
 }
 
-/**
- * Expected API: POST /api/v1/notifications/mark-all-read
- * Expected Response: 200 OK -> { updatedCount: number }
- */
 export async function markAllNotificationsRead(): Promise<ServiceResult<null>> {
-  return {
-    status: 'integration_pending',
-    message:
-      'Marked read in local preview only. Connect POST /api/v1/notifications/mark-all-read for server persistence.',
-    endpointHint: 'POST /api/v1/notifications/mark-all-read',
-  };
+  try {
+    await apiRequest<MarkAllApiResponse>(
+      '/api/notifications/read-all',
+      { method: 'PATCH' },
+    );
+
+    return {
+      status: 'success',
+      message: 'All notifications marked as read.',
+    };
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'Unable to mark all notifications as read.',
+    };
+  }
 }
