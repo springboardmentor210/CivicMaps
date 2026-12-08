@@ -1,19 +1,19 @@
-
 const express = require('express');
 
 const {
   createReport,
   getMyReports,
-  getReportById,
+  getIssueById,
+  listIssues,
 } = require('../controllers/reportController');
 
 const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// All report routes require authentication
+router.get('/', protect, listIssues);
 router.post('/', protect, createReport);
 router.get('/my-reports', protect, getMyReports);
-router.get('/:id', protect, getReportById);
+router.get('/:id', protect, getIssueById);
 
 module.exports = router;
