@@ -1,5 +1,8 @@
 const mongoose = require('mongoose');
 const Report = require('../models/Report');
+const { createNotification } = require('../utils/notify');
+
+const STATUSES = Report.schema.path('status').enumValues;
 
 const isText = (value, max) =>
   typeof value === 'string' && value.trim() !== '' && value.trim().length <= max;
@@ -191,4 +194,53 @@ const listIssues = async (req, res) => {
   }
 };
 
-module.exports = {createReport, getMyReports, getIssueById, listIssues};
+const updateIssueStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid report ID.' });
+    }
+
+    if (typeof status !== 'string' || !STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Status must be one of: ${STATUSES.join(', ')}.`,
+      });
+    }
+
+    const report = await Report.findById(id);
+
+    if (!report) {
+      return res.status(404).json({ success: false, message: 'Report not found.' });
+    }
+
+    if (report.status !== status) {
+      report.status = status;
+      await report.save();
+
+      createNotification(report.user, {
+        title: 'Your report status changed',
+        message: `"${report.title}" is now ${status}.`,
+        reportId: report._id,
+      }).catch((error) => {
+        console.error('Status notification failed:', error.message);
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Status updated.',
+      issue: toIssueResponse(report),
+    });
+  } catch (error) {
+    console.error('Update status failed:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error. Please try again.',
+    });
+  }
+};
+
+module.exports = {createReport, getMyReports, getIssueById, listIssues, updateIssueStatus};
