@@ -1,0 +1,56 @@
+:root {
+  --civic-blue: #2052ff;
+  --civic-blue-hover: #1842d8;
+  --civic-blue-soft: #eef2ff;
+  --civic-sidebar-active: #c4ceff;
+  --civic-canvas: #f5f7fb;
+  --civic-surface: #ffffff;
+  --civic-border: #e2e8f0;
+  --civic-ink: #0f172a;
+  --civic-muted: #64748b;
+
+  --status-open-bg: #fef2f2;
+  --status-open-text: #dc2626;
+  --status-progress-bg: #fefce8;
+  --status-progress-text: #ca8a04;
+  --status-resolved-bg: #f0fdf4;
+  --status-resolved-text: #16a34a;
+}
+
+.auth-gradient-bg {
+  background: radial-gradient(circle at 20% 20%, #e4eeff 0%, #c9defc 48%, #bad2fa 100%);
+}
+
+.civic-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.civic-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.civic-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.civic-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Leaflet map container overrides for clean SaaS framing */
+.leaflet-container {
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  z-index: 1;
+}
+
+.civic-map-popup .leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14);
+  padding: 2px;
+}
+
+.civic-map-popup .leaflet-popup-content {
+  margin: 10px 12px;
+}
