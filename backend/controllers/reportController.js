@@ -11,7 +11,9 @@ const parseCoordinate = (value, limit) => {
   const usable =
     typeof value === 'number' ||
     (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim()));
+
   if (!usable) return null;
+
   const number = Number(value);
   return Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
 };
@@ -20,15 +22,18 @@ const cleanImages = (images) => {
   if (!Array.isArray(images) || images.length < 2 || images.length > 4) return null;
 
   const cleaned = [];
+
   for (const image of images) {
     if (!image || typeof image.url !== 'string' || image.url.length > 2048) return null;
 
     let parsed;
+
     try {
       parsed = new URL(image.url.trim());
     } catch {
       return null;
     }
+
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
 
     cleaned.push({
@@ -37,6 +42,7 @@ const cleanImages = (images) => {
       provider: typeof image.provider === 'string' ? image.provider : null,
     });
   }
+
   return cleaned;
 };
 
@@ -46,20 +52,25 @@ const createReport = async (req, res) => {
     const { title, description, category, images, latitude, longitude, address } = req.body;
 
     const errors = {};
+
     if (!isText(title, 120)) errors.title = 'Title is required (up to 120 characters).';
+
     if (!isText(description, 2000)) {
       errors.description = 'Description is required (up to 2000 characters).';
     }
+
     if (!isText(category, 50)) errors.category = 'Category is required.';
     if (!isText(address, 300)) errors.address = 'Address is required (up to 300 characters).';
 
     const lat = parseCoordinate(latitude, 90);
     const lng = parseCoordinate(longitude, 180);
+
     if (lat === null || lng === null) {
       errors.location = 'Valid latitude and longitude are required.';
     }
 
     const cleanedImages = cleanImages(images);
+
     if (!cleanedImages) errors.images = 'Provide 2 to 4 valid image links.';
 
     if (Object.keys(errors).length > 0) {
@@ -103,6 +114,45 @@ const createReport = async (req, res) => {
   }
 };
 
+// Get all reports for the community feed
+const getAllReports = async (req, res) => {
+  try {
+    const reports = await Report.find()
+      .populate('user', 'firstName lastName')
+      .sort({ createdAt: -1 });
+
+    const formattedReports = reports.map((report) => {
+      const reportObject = report.toObject();
+
+      return {
+        ...reportObject,
+        id: report._id.toString(),
+        reporter: report.user
+          ? {
+              id: report.user._id.toString(),
+              firstName: report.user.firstName,
+              lastName: report.user.lastName,
+            }
+          : null,
+        user: undefined,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: formattedReports.length,
+      reports: formattedReports,
+    });
+  } catch (error) {
+    console.error('Fetch community reports failed:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to fetch community reports.',
+    });
+  }
+};
+
 // Get all reports submitted by the logged-in user
 const getMyReports = async (req, res) => {
   try {
@@ -123,6 +173,21 @@ const getMyReports = async (req, res) => {
     });
   }
 };
+
+// Convert a report to the issue API response format
+const toIssueResponse = (report) => ({
+  id: report._id,
+  title: report.title,
+  description: report.description,
+  category: report.category,
+  status: report.status,
+  location: report.address,
+  address: report.address,
+  latitude: report.latitude,
+  longitude: report.longitude,
+  images: report.images.map((image) => image.url),
+  createdAt: report.createdAt,
+});
 
 // Get a particular report by ID
 const getIssueById = async (req, res) => {
@@ -151,6 +216,7 @@ const getIssueById = async (req, res) => {
     });
   } catch (error) {
     console.error('Fetch issue failed:', error.message);
+
     return res.status(500).json({
       success: false,
       message: 'Server error. Please try again.',
@@ -158,25 +224,18 @@ const getIssueById = async (req, res) => {
   }
 };
 
-const toIssueResponse = (report) => ({
-  id: report._id,
-  title: report.title,
-  description: report.description,
-  category: report.category,
-  status: report.status,
-  location: report.address,
-  address: report.address,
-  latitude: report.latitude,
-  longitude: report.longitude,
-  images: report.images.map((image) => image.url),
-  createdAt: report.createdAt,
-});
-
+// List issues for the existing issues API
 const listIssues = async (req, res) => {
   try {
     const filter = {};
-    if (typeof req.query.status === 'string') filter.status = req.query.status;
-    if (typeof req.query.category === 'string') filter.category = req.query.category;
+
+    if (typeof req.query.status === 'string') {
+      filter.status = req.query.status;
+    }
+
+    if (typeof req.query.category === 'string') {
+      filter.category = req.query.category;
+    }
 
     const reports = await Report.find(filter).sort({ createdAt: -1 });
 
@@ -187,6 +246,7 @@ const listIssues = async (req, res) => {
     });
   } catch (error) {
     console.error('List issues failed:', error.message);
+
     return res.status(500).json({
       success: false,
       message: 'Server error. Please try again.',
@@ -244,3 +304,10 @@ const updateIssueStatus = async (req, res) => {
 };
 
 module.exports = {createReport, getMyReports, getIssueById, listIssues, updateIssueStatus};
+module.exports = {
+  createReport,
+  getAllReports,
+  getMyReports,
+  getIssueById,
+  listIssues,
+};

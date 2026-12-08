@@ -1,0 +1,6 @@
+{
+  "name": "CivicMaps",
+  "description": "Collaborative civic issue mapping platform for reporting, tracking, and resolving neighborhood infrastructure issues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
