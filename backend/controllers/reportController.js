@@ -1,70 +1,78 @@
-
 const mongoose = require('mongoose');
 const Report = require('../models/Report');
+
+const isText = (value, max) =>
+  typeof value === 'string' && value.trim() !== '' && value.trim().length <= max;
+
+const parseCoordinate = (value, limit) => {
+  const usable =
+    typeof value === 'number' ||
+    (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim()));
+  if (!usable) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
+};
+
+const cleanImages = (images) => {
+  if (!Array.isArray(images) || images.length < 2 || images.length > 4) return null;
+
+  const cleaned = [];
+  for (const image of images) {
+    if (!image || typeof image.url !== 'string' || image.url.length > 2048) return null;
+
+    let parsed;
+    try {
+      parsed = new URL(image.url.trim());
+    } catch {
+      return null;
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+
+    cleaned.push({
+      url: parsed.href,
+      storageKey: typeof image.storageKey === 'string' ? image.storageKey : null,
+      provider: typeof image.provider === 'string' ? image.provider : null,
+    });
+  }
+  return cleaned;
+};
 
 // Create a new report
 const createReport = async (req, res) => {
   try {
-    const {
-      title,
-      description,
-      category,
-      images,
-      latitude,
-      longitude,
-      address,
-    } = req.body;
+    const { title, description, category, images, latitude, longitude, address } = req.body;
 
-    // Validate required text fields
-    if (
-      !title?.trim() ||
-      !description?.trim() ||
-      !category?.trim() ||
-      !address?.trim()
-    ) {
+    const errors = {};
+    if (!isText(title, 120)) errors.title = 'Title is required (up to 120 characters).';
+    if (!isText(description, 2000)) {
+      errors.description = 'Description is required (up to 2000 characters).';
+    }
+    if (!isText(category, 50)) errors.category = 'Category is required.';
+    if (!isText(address, 300)) errors.address = 'Address is required (up to 300 characters).';
+
+    const lat = parseCoordinate(latitude, 90);
+    const lng = parseCoordinate(longitude, 180);
+    if (lat === null || lng === null) {
+      errors.location = 'Valid latitude and longitude are required.';
+    }
+
+    const cleanedImages = cleanImages(images);
+    if (!cleanedImages) errors.images = 'Provide 2 to 4 valid image links.';
+
+    if (Object.keys(errors).length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Title, description, category and address are required.',
+        message: 'Please fix the highlighted fields.',
+        errors,
       });
     }
 
-    // Validate coordinates
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-
-    if (
-      latitude === undefined ||
-      longitude === undefined ||
-      latitude === '' ||
-      longitude === '' ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng) ||
-      lat < -90 ||
-      lat > 90 ||
-      lng < -180 ||
-      lng > 180
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid latitude and longitude are required.',
-      });
-    }
-
-    // Validate images
-    if (!Array.isArray(images) || images.length < 2 || images.length > 4) {
-      return res.status(400).json({
-        success: false,
-        message: 'A report must contain between 2 and 4 images.',
-      });
-    }
-
-    // Create report
     const report = await Report.create({
       user: req.user._id,
       title,
       description,
       category,
-      images,
+      images: cleanedImages,
       latitude: lat,
       longitude: lng,
       address,
@@ -81,7 +89,7 @@ const createReport = async (req, res) => {
     if (error.name === 'ValidationError') {
       return res.status(400).json({
         success: false,
-        message: error.message,
+        message: 'Please check the information you entered.',
       });
     }
 
@@ -114,36 +122,32 @@ const getMyReports = async (req, res) => {
 };
 
 // Get a particular report by ID
-const getReportById = async (req, res) => {
+const getIssueById = async (req, res) => {
   try {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid report ID.',
-      });
+      return res.status(400).json({ success: false, message: 'Invalid report ID.' });
     }
 
-    const report = await Report.findOne({
-      _id: id,
-      user: req.user._id,
-    });
+    const report = await Report.findById(id).populate('user', 'firstName lastName');
 
     if (!report) {
-      return res.status(404).json({
-        success: false,
-        message: 'Report not found.',
-      });
+      return res.status(404).json({ success: false, message: 'Report not found.' });
     }
+
+    const owner = report.user;
 
     return res.status(200).json({
       success: true,
-      report,
+      issue: {
+        ...toIssueResponse(report),
+        reporter: owner ? `${owner.firstName} ${owner.lastName.charAt(0)}.` : 'Unknown',
+        isOwner: owner ? owner._id.equals(req.user._id) : false,
+      },
     });
   } catch (error) {
-    console.error('Fetch report failed:', error.message);
-
+    console.error('Fetch issue failed:', error.message);
     return res.status(500).json({
       success: false,
       message: 'Server error. Please try again.',
@@ -151,8 +155,40 @@ const getReportById = async (req, res) => {
   }
 };
 
-module.exports = {
-  createReport,
-  getMyReports,
-  getReportById,
+const toIssueResponse = (report) => ({
+  id: report._id,
+  title: report.title,
+  description: report.description,
+  category: report.category,
+  status: report.status,
+  location: report.address,
+  address: report.address,
+  latitude: report.latitude,
+  longitude: report.longitude,
+  images: report.images.map((image) => image.url),
+  createdAt: report.createdAt,
+});
+
+const listIssues = async (req, res) => {
+  try {
+    const filter = {};
+    if (typeof req.query.status === 'string') filter.status = req.query.status;
+    if (typeof req.query.category === 'string') filter.category = req.query.category;
+
+    const reports = await Report.find(filter).sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: reports.length,
+      issues: reports.map(toIssueResponse),
+    });
+  } catch (error) {
+    console.error('List issues failed:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error. Please try again.',
+    });
+  }
 };
+
+module.exports = {createReport, getMyReports, getIssueById, listIssues};
