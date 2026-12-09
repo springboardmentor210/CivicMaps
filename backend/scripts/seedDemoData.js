@@ -11,13 +11,13 @@ const User = require('../models/User');
 const Report = require('../models/Report');
 const Notification = require('../models/Notification');
 
-const DEMO_EMAIL = 'satyajitsinha205@gmail.com';
+const DEMO_EMAIL = process.env.DEMO_EMAIL;
 const HOURS = 60 * 60 * 1000;
 
 const demoReports = [
   {
     key: 'jaydev-vihar-pothole',
-    title: 'Large pothole near Jaydev Vihar Square',
+    title: 'Large pothole',
     description:
       'A large pothole has formed on the road near Jaydev Vihar Square. It may cause difficulty for two-wheelers and vehicles, especially during rain. DEMONSTRATION SAMPLE — this is not a verified civic complaint. The reference photos are illustrative and were not taken at this Bhubaneswar location.',
     category: 'Roads & Potholes',
@@ -48,7 +48,7 @@ const demoReports = [
   },
   {
     key: 'patia-streetlight',
-    title: 'Damaged streetlight near Patia Station Road',
+    title: 'Damaged streetlight',
     description:
       'A damaged streetlight pole has been reported near Patia Station Road. The area may have reduced visibility after sunset. DEMONSTRATION SAMPLE — this is not a verified civic complaint. The reference photos are illustrative and were taken outside Bhubaneswar.',
     category: 'Street Lighting',
@@ -79,7 +79,7 @@ const demoReports = [
   },
   {
     key: 'kiit-square-waste',
-    title: 'Garbage accumulation near KIIT Square',
+    title: 'Garbage accumulation',
     description:
       'A pile of mixed waste has accumulated beside the roadside near KIIT Square. It may affect cleanliness and create an unpleasant environment for nearby residents. DEMONSTRATION SAMPLE — this is not a verified civic complaint. The reference photos are illustrative and were not taken at this Bhubaneswar location.',
     category: 'Waste & Sanitation',
@@ -113,6 +113,10 @@ const demoReports = [
 async function main() {
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI is missing. Check backend/.env.');
+  }
+
+  if (!DEMO_EMAIL) {
+    throw new Error('DEMO_EMAIL is missing. Add it to backend/.env.');
   }
 
   if (process.env.DNS_SERVERS) {
