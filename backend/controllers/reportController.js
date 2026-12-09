@@ -162,7 +162,10 @@ const getMyReports = async (req, res) => {
     return res.status(200).json({
       success: true,
       count: reports.length,
-      reports,
+      reports: reports.map((report) => ({
+        ...report.toObject(),
+        id: report._id.toString(),
+      })),
     });
   } catch (error) {
     console.error('Fetch my reports failed:', error.message);
